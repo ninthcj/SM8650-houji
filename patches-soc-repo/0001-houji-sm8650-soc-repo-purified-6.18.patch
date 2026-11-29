@@ -1,5 +1,5 @@
 diff --git a/BUILD.bazel b/BUILD.bazel
-index a260bbf..ed13e22 100644
+index a260bbf..f24ebd9 100644
 --- a/BUILD.bazel
 +++ b/BUILD.bazel
 @@ -1,5 +1,7 @@
@@ -18,16 +18,15 @@ index a260bbf..ed13e22 100644
  load(
      ":kleaf-scripts/targets/seraph.bzl",
      "define_seraph",
-@@ -59,7 +62,7 @@ load(":kleaf-scripts/targets/vienna.bzl", "define_vienna")
- load(":kleaf-scripts/targets/vienna_le.bzl", "define_vienna_le")
- load(":kleaf-scripts/targets/waipio.bzl", "define_waipio")
- 
--exports_files(["android/abi_gki_aarch64_qcom"])
-+exports_files(["android/abi_gki_aarch64_qcom", "no_autofdo_defconfig"])
- 
- define_top_level_rules()
- 
-@@ -330,70 +333,6 @@ label_flag(
+@@ -217,6 +220,7 @@ filegroup(
+         "//common:arch/arm64/kvm/hyp/include/nvhe/pkvm.h",
+         "//common:arch/arm64/kvm/hyp/include/nvhe/refcount.h",
+         "//common:arch/arm64/kvm/hyp/include/nvhe/serial.h",
++        "//common:drivers/android/binder/rust_binder.h",
+         "//common:drivers/android/binder_alloc.h",
+         "//common:drivers/android/binder_internal.h",
+         "//common:drivers/android/binder_trace.h",
+@@ -330,70 +334,6 @@ label_flag(
      ],
  )
  
@@ -196,10 +195,10 @@ index 8dcc9b7..da9e505 100644
 +        cmd = "patch --follow-symlinks -o $@ -i $(execpath :drivers/regulator/qcom_pm8008_regulator_fix.diff) $(execpath //common:drivers/regulator/qcom-pm8008-regulator.c)",
 +    )
 diff --git a/device.bazelrc b/device.bazelrc
-index fb442a2..e1beeb5 100644
+index fb442a2..1f07446 100644
 --- a/device.bazelrc
 +++ b/device.bazelrc
-@@ -1,13 +1,15 @@
+@@ -1,11 +1,11 @@
  # Disable target visibility check for techpack modules build
  common --check_visibility=false
 +# Allow legacy empty globs in QCOM techpack BUILD.bazel / .bzl rules under Bazel 8
@@ -213,10 +212,6 @@ index fb442a2..e1beeb5 100644
  build --flag_alias=qtisocrepo=//build/qcom_build_extensions:qtisocrepo
  build --//build/qcom_build_extensions:qtisocrepo=true
  common --//build/kernel/kleaf:user_ddk_unsafe_headers=//soc-repo:unsafe_headers_qcom_group
- # Allocate default 80% heap for bazel
- startup --host_jvm_args=-XX:MaxRAMPercentage=80.0
-+# Avoid Clang -fsplit-machine-functions BTI br x* faults on LTO_NONE while preserving CONFIG_ARM64_BTI_KERNEL=y
-+build --//build/kernel/kleaf:defconfig_fragment=//soc-repo:no_autofdo_defconfig
 diff --git a/drivers/block/zram/modules.bzl b/drivers/block/zram/modules.bzl
 index 80d7743..19d83ad 100644
 --- a/drivers/block/zram/modules.bzl
@@ -17414,7 +17409,7 @@ index 51ee70a..beb6e58 100644
  
  static int __init qcom_llcc_init(void)
 diff --git a/drivers/soc/qcom/mem-hooks.c b/drivers/soc/qcom/mem-hooks.c
-index faa7d88..08de430 100644
+index faa7d88..1dec407 100644
 --- a/drivers/soc/qcom/mem-hooks.c
 +++ b/drivers/soc/qcom/mem-hooks.c
 @@ -46,16 +46,16 @@ static void bitmap_find_best_next_zero_area_off(void *data,
@@ -17438,6 +17433,27 @@ index faa7d88..08de430 100644
  	start_bit = bitmap_maxno;
  	bitmap_len = bitmap_maxno + 1;
  	bitmap_index = bitmap_find_next_zero_area_off(bitmap,
+@@ -70,7 +70,7 @@ static void bitmap_find_best_next_zero_area_off(void *data,
+ 			if (bitmap_len == bitmap_maxno)
+ 				goto end;
+ 			if (bitmap_len == bitmap_count) {
+-				bitmap_no = &start_bit;
++				*bitmap_no = start_bit;
+ 				return;
+ 			}
+ 		}
+@@ -98,8 +98,11 @@ static int cma_best_fit_setup(struct cma *cma, void *data)
+ 			cma->android_vendor_data1 =
+ 				(of_get_property(rmem, "cma-best-fit", NULL) ? true : false);
+ 			spin_unlock_irq(&cma->lock);
++			of_node_put(rmem);
++			break;
+ 		}
+ 	}
++	of_node_put(rmem_node);
+ 
+ 	return 0;
+ }
 diff --git a/drivers/soc/qcom/mem-offline.c b/drivers/soc/qcom/mem-offline.c
 index 052f8cd..4e83a71 100644
 --- a/drivers/soc/qcom/mem-offline.c
@@ -20578,6 +20594,19 @@ index 1b1c82e..92ba64c 100644
  #ifdef CONFIG_MHI_BUS_MISC
  
  /**
+diff --git a/include/linux/sched/walt.h b/include/linux/sched/walt.h
+index 6f37dc7..c3f51a2 100644
+--- a/include/linux/sched/walt.h
++++ b/include/linux/sched/walt.h
+@@ -132,6 +132,8 @@ struct walt_task_struct {
+ 	bool				misfit;
+ 	bool				rtg_high_prio;
+ 	u8				low_latency;
++	bool				rust_binder_boosted;
++	s8				rust_binder_saved_boost;
+ 	u64				boost_period;
+ 	u64				boost_expires;
+ 	u64				last_sleep_ts;
 diff --git a/include/linux/scmi_c1dcvs.h b/include/linux/scmi_c1dcvs.h
 index a3f2ce7..f1df704 100644
 --- a/include/linux/scmi_c1dcvs.h
@@ -21042,10 +21071,19 @@ index bfc3bb7..41618b3 100644
  extern void walt_config(void);
  extern void walt_update_group_thresholds(void);
 diff --git a/kernel/sched/walt/walt_cfs.c b/kernel/sched/walt/walt_cfs.c
-index f7ba871..bba0124 100644
+index f7ba871..f5c0379 100644
 --- a/kernel/sched/walt/walt_cfs.c
 +++ b/kernel/sched/walt/walt_cfs.c
-@@ -306,7 +306,7 @@ static inline bool walt_should_reject_fbt_cpu(struct walt_rq *wrq, struct task_s
+@@ -12,6 +12,8 @@
+ #include "trace.h"
+ #include "drivers/android/binder_internal.h"
+ #include "drivers/android/binder_trace.h"
++#include "drivers/android/binder/rust_binder.h"
++#include <trace/hooks/rust_binder.h>
+ 
+ static void create_freq_to_cost_pd(struct em_perf_domain *pd)
+ {
+@@ -306,7 +308,7 @@ static inline bool walt_should_reject_fbt_cpu(struct walt_rq *wrq, struct task_s
  	return false;
  }
  
@@ -21054,7 +21092,7 @@ index f7ba871..bba0124 100644
  		struct task_struct *p)
  {
  	struct walt_rq *prev_wrq = &per_cpu(walt_rq, prev_cpu);
-@@ -1212,7 +1212,8 @@ static void binder_set_priority_hook(void *data,
+@@ -1212,7 +1214,8 @@ static void binder_set_priority_hook(void *data,
  		return;
  
  	get_entry_instr(BINDER_SET_PRIORITY_HOOK);
@@ -21064,7 +21102,7 @@ index f7ba871..bba0124 100644
  		bndrtrans->android_vendor_data1  = wts->boost;
  		wts->boost = TASK_BOOST_STRICT_MAX;
  	}
-@@ -1238,12 +1239,13 @@ static void binder_set_priority_hook(void *data,
+@@ -1238,12 +1241,13 @@ static void binder_set_priority_hook(void *data,
  		 */
  		wts->low_latency &= ~WALT_LOW_LATENCY_BINDER_BIT;
  out:
@@ -21080,7 +21118,88 @@ index f7ba871..bba0124 100644
  	struct walt_task_struct *wts = (struct walt_task_struct *)android_task_vendor_data(task);
  
  	if (unlikely(walt_disabled))
-@@ -1465,8 +1467,9 @@ void walt_cfs_dequeue_task(struct rq *rq, struct task_struct *p)
+@@ -1258,6 +1262,80 @@ static void binder_restore_priority_hook(void *data,
+ 	update_instruction_data(BINDER_RESTORE_PRIORITY_HOOK);
+ }
+ 
++static void rust_binder_set_priority_hook(void *data,
++				rust_binder_transaction t, struct task_struct *task)
++{
++	struct walt_task_struct *wts;
++	struct task_struct *sender = current;
++	struct walt_task_struct *sender_wts;
++	rust_binder_thread from_thread;
++	bool is_async;
++
++	if (unlikely(walt_disabled) || walt_quiet_state || !task)
++		return;
++
++	wts = (struct walt_task_struct *)android_task_vendor_data(task);
++	get_entry_instr(BINDER_SET_PRIORITY_HOOK);
++
++	rcu_read_lock();
++	if (t) {
++		is_async = !!(rust_binder_transaction_flags(t) & TF_ONE_WAY);
++		from_thread = rust_binder_transaction_from_thread(t);
++		if (from_thread) {
++			struct task_struct *ft = rust_binder_thread_task(from_thread);
++
++			if (ft)
++				sender = ft;
++		}
++	} else {
++		is_async = true;
++	}
++
++	sender_wts = (struct walt_task_struct *)android_task_vendor_data(sender);
++	if (t && !is_async && sender_wts->boost == TASK_BOOST_STRICT_MAX) {
++		if (!wts->rust_binder_boosted) {
++			wts->rust_binder_saved_boost = (s8)wts->boost;
++			wts->rust_binder_boosted = true;
++		}
++		wts->boost = TASK_BOOST_STRICT_MAX;
++	}
++
++	if (sender == task) {
++		rcu_read_unlock();
++		goto out;
++	}
++
++	if ((task_in_related_thread_group(sender) &&
++			task->group_leader->prio < MAX_RT_PRIO) ||
++			(walt_get_mvp_task_prio(sender) == WALT_LL_MVP) ||
++			(sender->group_leader->prio < MAX_RT_PRIO &&
++			task_in_related_thread_group(task)))
++		wts->low_latency |= WALT_LOW_LATENCY_BINDER_BIT;
++	else
++		wts->low_latency &= ~WALT_LOW_LATENCY_BINDER_BIT;
++	rcu_read_unlock();
++out:
++	update_instruction_data(BINDER_SET_PRIORITY_HOOK);
++}
++
++static void rust_binder_restore_priority_hook(void *data,
++				struct task_struct *task)
++{
++	struct walt_task_struct *wts;
++
++	if (unlikely(walt_disabled) || walt_quiet_state || !task)
++		return;
++
++	wts = (struct walt_task_struct *)android_task_vendor_data(task);
++	get_entry_instr(BINDER_RESTORE_PRIORITY_HOOK);
++	if (wts->rust_binder_boosted) {
++		if (wts->boost == TASK_BOOST_STRICT_MAX)
++			wts->boost = wts->rust_binder_saved_boost;
++		wts->rust_binder_boosted = false;
++	}
++	update_instruction_data(BINDER_RESTORE_PRIORITY_HOOK);
++}
++
+ /*
+  * Higher prio mvp can preempt lower prio mvp.
+  *
+@@ -1465,8 +1543,9 @@ void walt_cfs_dequeue_task(struct rq *rq, struct task_struct *p)
  void walt_cfs_tick(struct rq *rq)
  {
  	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
@@ -21091,7 +21210,7 @@ index f7ba871..bba0124 100644
  	bool skip_mvp;
  
  	if (list_empty(&wts->mvp_list) || (wts->mvp_list.next == NULL))
-@@ -1474,13 +1477,13 @@ void walt_cfs_tick(struct rq *rq)
+@@ -1474,13 +1553,13 @@ void walt_cfs_tick(struct rq *rq)
  
  	/* Reschedule if RQ's skip_mvp state changes */
  	skip_mvp = wrq->skip_mvp;
@@ -21107,7 +21226,7 @@ index f7ba871..bba0124 100644
  		resched_curr(rq);
  }
  
-@@ -1494,9 +1497,9 @@ static void walt_cfs_check_preempt_wakeup_fair(void *unused, struct rq *rq, stru
+@@ -1494,9 +1573,9 @@ static void walt_cfs_check_preempt_wakeup_fair(void *unused, struct rq *rq, stru
  {
  	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
  	struct walt_task_struct *wts_p = (struct walt_task_struct *)android_task_vendor_data(p);
@@ -21119,7 +21238,7 @@ index f7ba871..bba0124 100644
  	bool resched = false, skip_mvp;
  	bool p_is_mvp, curr_is_mvp;
  
-@@ -1560,7 +1563,6 @@ static void walt_cfs_check_preempt_wakeup_fair(void *unused, struct rq *rq, stru
+@@ -1560,7 +1639,6 @@ static void walt_cfs_check_preempt_wakeup_fair(void *unused, struct rq *rq, stru
  		for (; se; se = NULL)
  #endif
  
@@ -21127,6 +21246,16 @@ index f7ba871..bba0124 100644
  static void walt_cfs_replace_next_task_fair(void *unused, struct rq *rq, struct task_struct **p,
  					    struct task_struct *prev)
  {
+@@ -1667,6 +1745,9 @@ void walt_cfs_init(void)
+ 
+ 	register_trace_android_vh_binder_set_priority(binder_set_priority_hook, NULL);
+ 	register_trace_android_vh_binder_restore_priority(binder_restore_priority_hook, NULL);
++	register_trace_android_vh_rust_binder_set_priority(rust_binder_set_priority_hook, NULL);
++	register_trace_android_vh_rust_binder_restore_priority(rust_binder_restore_priority_hook,
++			NULL);
+ 
+ 	register_trace_android_rvh_check_preempt_wakeup_fair(walt_cfs_check_preempt_wakeup_fair,
+ 			NULL);
 diff --git a/kernel/sched/walt/walt_cpufreq_cycle_cntr_driver.c b/kernel/sched/walt/walt_cpufreq_cycle_cntr_driver.c
 index 29d9392..be78b18 100644
 --- a/kernel/sched/walt/walt_cpufreq_cycle_cntr_driver.c

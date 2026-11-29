@@ -39,7 +39,7 @@ AVB_ROLLBACK_INDEX = "1793491200"
 DEFAULT_FINGERPRINT = "Xiaomi/yaap_houji/houji:17/CP2A.260605.016/eng.android:user/release-keys"
 FIXED_TIMESTAMP = "1230768000"
 
-EXTRA_VENDOR_CMDLINE = "android_arch_task_struct_size=512 console=ramoops panic=5 qcom_scm.download_mode=0 fw_devlink.strict=0"
+EXTRA_VENDOR_CMDLINE = "android_arch_task_struct_size=512 binder.impl=rust console=ramoops panic=5 qcom_scm.download_mode=0 fw_devlink.strict=0"
 
 # Pruned GKI system_dlkm modules: VM/PC/radio buses + 6.18 CoreSight/Thunderbolt/PCIe-PMU/KUnit debug bloat.
 # tipc.ko, tipc_diag.ko, and hci_uart.ko are explicitly retained.
@@ -1359,6 +1359,25 @@ def main() -> int:
     sys_hotplug_only = sorted(fn for fn in sys_sorted_fns if norm_mod(fn) in SYSTEM_DLKM_HOTPLUG_ONLY)
     (sys_mod_dir / "modules.load").write_text("\n".join(sys_load_rels) + "\n")
     (sys_mod_dir / "modules.order").write_text("\n".join(sys_order_rels) + "\n")
+    # Also expose top-level /system_dlkm/lib/modules/modules.* indices prefixed with <release>/
+    # so second-stage /system/bin/kcmdlinemodprobe (Modprobe({"/system/lib/modules"})) resolves
+    # rust_binder.ko and hotplug USB/network modules directly without requiring flat duplication.
+    sys_top_mod_dir = sys_stage / "lib/modules"
+    top_dep_lines: list[str] = []
+    for line in (sys_mod_dir / "modules.dep").read_text().splitlines():
+        if ":" not in line:
+            continue
+        lhs, rhs = line.split(":", 1)
+        lhs_p = f"{release}/{lhs.strip()}"
+        rhs_ps = [f"{release}/{tok}" for tok in rhs.split() if tok.strip()]
+        top_dep_lines.append(f"{lhs_p}: {' '.join(rhs_ps)}".rstrip())
+    (sys_top_mod_dir / "modules.dep").write_text("\n".join(top_dep_lines) + "\n")
+    (sys_top_mod_dir / "modules.load").write_text("\n".join(f"{release}/{r}" for r in sys_load_rels) + "\n")
+    (sys_top_mod_dir / "modules.order").write_text("\n".join(f"{release}/{r}" for r in sys_order_rels) + "\n")
+    for idx_name in ("modules.alias", "modules.softdep", "modules.symbols"):
+        src_idx = sys_mod_dir / idx_name
+        if src_idx.is_file():
+            shutil.copy2(src_idx, sys_top_mod_dir / idx_name)
     for p in sys_stage.rglob("*"):
         os.chmod(p, 0o755 if p.is_dir() else 0o644)
 

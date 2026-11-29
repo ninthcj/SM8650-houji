@@ -53,11 +53,15 @@
   - `git diff <6.18_sha>..<new_sha> -- kernel/sched/core.c kernel/sched/sched.h include/trace/hooks/sched.h`
   - 先评估高通是否已为新内核发布对应 `sched-walt` 基线（如 `KP7` `soc-repo`）；若有新版优先迁新版 `soc-repo` 基线而非在旧 `soc-repo` 上硬打大面积调度补丁。
 
-### 5. `arch/arm64/` + `build/kernel/kleaf/`（编译器 ABI、栈保护、kCFI 与 Bzlmod）
+### 5. `arch/arm64/` + `build/kernel/kleaf/`（编译器 ABI、AutoFDO + BTI、栈保护、kCFI 与 Bzlmod）
 - **`6.18` 实证**：
+  - **GKI `LTO_NONE` 下 Clang `CONFIG_AUTOFDO_CLANG=y` 与硬件 `BTI` 的 `.cold` 跳转冲突（切忌一刀切关 AutoFDO！）**：
+    - 自 GKI 5.19 起上游 `gki_defconfig` 默认关闭 LTO（`LTO_NONE`）并开启 `CONFIG_AUTOFDO_CLANG=y` + `CONFIG_ARM64_BTI_KERNEL=y`。在 Clang 22 (`r596125`) 下，`scripts/Makefile.autofdo` 注入的 `-fsplit-machine-functions` 将冷路径切入 `.text.split.*` 时，`BranchRelaxation` 会把跳回热块中段的分支（如 `__vmap_pages_range_noflush.cold` 跳回 `+0xb8`）展开为间接跳转 `adrp x0; add x0; br x0`（置 `PSTATE.BTYPE=j-`），但目标指令处未插入 `bti j` 落地垫，导致开机 `start_kernel -> init_IRQ` 当场触发 `Oops - BTI`！
+    - **错误做法**：早期用全局 `defconfig_fragment = no_autofdo_defconfig` 把主核 `vmlinux` 与全部模块的 `CONFIG_AUTOFDO_CLANG` 一刀切关掉，白白丢掉采样内联与分支权重优化。
+    - **根治正道**（见 `patches-soc-repo/0002` `kernel_env.bzl`）：注意 `scripts/Makefile.lib` 中 `$(CFLAGS_AUTOFDO_CLANG)` 排在 `$(KBUILD_CFLAGS)` **之后**，而 `$(CFLAGS_KERNEL)` / `$(CFLAGS_MODULE)` / `$(RUSTFLAGS_KERNEL)` / `$(RUSTFLAGS_MODULE)` 排在最末位但在顶层 `Makefile` 中有空初始化 `=`；因此必须在 `kernel_env.bzl` 通过 `TOOL_ARGS`（`make` 命令行变量优先级）追加 `CFLAGS_KERNEL=-fno-split-machine-functions CFLAGS_MODULE=-fno-split-machine-functions RUSTFLAGS_KERNEL=-Cllvm-args=-split-machine-functions=false RUSTFLAGS_MODULE=-Cllvm-args=-split-machine-functions=false`。这样主核与全部 411 个模块 **100% 保留完整 `CONFIG_AUTOFDO_CLANG=y` 采样反馈优化**，同时彻底根除 BTI 非法间接跳转。
   - ARM64 GKI 主核使用 `sp_el0` per-task stack canary，不导出全局 `__stack_chk_guard`；外置 `ddk_module` 必须统一注入 `-fno-stack-protector`（`patches-soc-repo/0002`）。
   - 存量高通/小米驱动存在 `u8 data[1]` 假柔性数组，必须对 techpacks 注入 `-fstrict-flex-arrays=0`，否则在 `CONFIG_UBSAN_BOUNDS=y` 下触发致命 `BRK`。
-  - 严格 `kCFI`（`CONFIG_CFI=y` 且关闭 `PERMISSIVE`）：跨模块函数指针回调（如 `mi_display_pwrkey_callback_set`）两边原型必须逐字节一致，且组装后必须过 ARM64 QEMU `kCFI` 实载冒烟（`qemu/`）。
+  - 严格 `kCFI`（`CONFIG_CFI=y` 且关闭 `PERMISSIVE`）：跨模块函数指针回调（如 `mi_display_pwrkey_callback_set`）两边原型必须逐字节一致，且组装后必须过 ARM64 QEMU `kCFI` + `BTI` 实载冒烟（`qemu/`）。
   - Android 17 `build/kernel` 彻底删除了旧 `build/config.sh`、`envsetup.sh`、`_wrapper_common.sh`，Bazel 升级至 Bazel 8（`@rules_python` 显式加载 `py_binary`）。
 - **下一代预检动作**：
   - `git diff <6.18_sha>..<new_sha> -- arch/arm64/Makefile Makefile build/kernel/kleaf/`
@@ -100,3 +104,18 @@
    - 先刷回已验证可开机的保底内核（如 `golden-6.18-working/`）正常进系统 -> 刷入待测内核复现一次第一屏重启 -> 进 `fastboot` 刷回保底内核正常开机 -> 直接读取 `/sys/fs/pstore/console-ramoops-0`（由 GKI 内建 `CONFIG_PSTORE_RAM=y` + `console=ramoops` 落盘），一次定位精确崩溃栈，绝不盲猜重刷。
 4. **出库前必过真机全链路体验关**：
    - 除编译 + 6 道离线/QEMU `kCFI` 门禁全绿外，真机 `SELinux=Enforcing` 下必须亲手核验：亮屏静置无面板重置、声卡与双扬外放、Wi-Fi 7、蜂窝数据 + IMS VoLTE `0%` 丢包、**相机连续预览 >15 秒（跨过第 8 帧 SAT 切换与 5 秒看门狗）+ 0.6x/1x/3.2x/前置实拍落盘 + 扫码双流模式**、快充与旁路充电、以及 `dmesg` 零固件/SMMU 报错。
+
+---
+
+## 五、`6.18` 旗舰特性对标台账（非硬件限制项 100% 满血对齐）
+
+迁移新一代旗舰内核时，不能止步于“能开机”，必须对照同代高通旗舰基线（如 `6.18` `canoe_perf.bzl` / `canoe.dtsi`）与 Google Android 新特性逐项核查**运行时真实生效状态**：
+
+| 旗舰特性 | 曾缺失/失效的真实原因 | 根治方案与跨代守恒点 |
+| :--- | :--- | :--- |
+| **Clang AutoFDO (`CONFIG_AUTOFDO_CLANG=y`)** | `device.bazelrc` 早期全局挂载 `no_autofdo_defconfig` 误伤主核与全模块 | 删除 `no_autofdo_defconfig`，在 `kernel_env.bzl` `TOOL_ARGS` 末位注入 `-fno-split-machine-functions`，兼得完整采样优化与硬件 `BTI` + `kCFI`。 |
+| **Android 17 `Rust Binder` + WALT VIP 继承** | 1) 未传 `binder.impl=rust`；2) `kcmdlinemodprobe` 读 `/system/lib/modules/modules.dep` 而 GKI 默认仅生成 `<release>/` 子目录；3) `sched-walt` 仅注册了 C Binder hook | 1) `cmdline` 传 `binder.impl=rust`；2) `assemble-images-6.18.py` 同步生成 `/system_dlkm/lib/modules/` 顶层 `<release>/` 前缀索引；3) `walt_cfs.c` 接入内置 `android_vh_rust_binder_{set,restore}_priority` 与 `RUST_BINDER_LAYOUT`（零模块硬依赖）。 |
+| **SMMU 64KB Contiguous PTE (`CONFIG_IOMMU_IO_PGTABLE_CONTIG_HINT=y`)** | `6.12` 时代 `pineapple_perf.bzl` 未开启，导致 SMMU Stage-1 从不设置 `ARM_LPAE_PTE_CONT` | 在 `pineapple_perf.bzl` 启用，使相机/GPU/显示连续 64KB 映射自动合并为单条 SMMU TLB 项。 |
+| **Best-Fit CMA (`CONFIG_CMA_BEST_FIT=y`) + `bootargs` 对齐** | 1) Kconfig 未开且 DT `/reserved-memory` 缺 `cma-best-fit;`；2) 高通上游 `mem-hooks.c` 存在 exact-fit 分支 `bitmap_no = &start_bit;` 未解引用指针 Bug 与 `of_node_put` 泄漏 | 修复 `mem-hooks.c` `*bitmap_no = start_bit;` 与节点释放，开启 `CONFIG_CMA_BEST_FIT=y`，在 `pineapple.dtsi` 可复用共享 CMA 池标注 `cma-best-fit;` 并对齐 `slub_debug=- restrict_cma_redirect=false`。 |
+| **ARM64 64KB Contiguous-PTE `mTHP`** | 小米 `6.1` 遗留 `vendor/bin/init.kernel.post_boot.sh` 强写 `never` 锁死 `hugepages-64kB/enabled` | 在 ROM 侧 `init.xiaomi.rc` `on property:vendor.post_boot.parsed=1` 覆写 `hugepages-64kB/enabled = always`、`defrag = never` 并补齐 `vendor_init` `sysfs_transparent_hugepage` SELinux 权限。 |
+| **Gunyah AVF 动态虚拟机 *(唯一硬件/固件锁死项)*** | 小米 14 零售版 HyperOS 3 底包 `/vendor/vm-system` 为空且 EL2 `hyp.mbn` 仅放行签名受信静态 VM | 属商业签名 EL2 固件锁死边界（`ro.boot.hypervisor.protected_vm.supported=0`），保持不打包死 VM 模块，防止无用常驻内存占用。 |

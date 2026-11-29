@@ -1,5 +1,5 @@
 diff --git a/kleaf/impl/ddk/makefiles.bzl b/kleaf/impl/ddk/makefiles.bzl
-index eca0f20..f4ea896 100644
+index eca0f20..8a15645 100644
 --- a/kleaf/impl/ddk/makefiles.bzl
 +++ b/kleaf/impl/ddk/makefiles.bzl
 @@ -529,7 +529,7 @@ def _makefiles_impl(ctx):
@@ -7,7 +7,25 @@ index eca0f20..f4ea896 100644
          ctx = ctx,
          file_name = "copts.json",
 -        opts = ctx.attr.module_copts,
-+        opts = list(ctx.attr.module_copts) + ["-fno-stack-protector"],
++        opts = list(ctx.attr.module_copts) + ["-fno-stack-protector", "-fno-split-machine-functions"],
          pre_opts_json = _get_autofdo_copts(ctx),
      )
      args.add("--copts-file", copts_file)
+diff --git a/kleaf/impl/kernel_env.bzl b/kleaf/impl/kernel_env.bzl
+index 4c5493e..29c5e5a 100644
+--- a/kleaf/impl/kernel_env.bzl
++++ b/kleaf/impl/kernel_env.bzl
+@@ -693,6 +693,13 @@ def _get_env_setup_cmds(ctx):
+         else
+             export TOOL_ARGS="${{TOOL_ARGS}} PAHOLE=${{ROOT_DIR}}/{pahole}"
+         fi
++
++        # Keep full Clang AutoFDO sample-profile optimization (CONFIG_AUTOFDO_CLANG=y)
++        # while overriding Machine Function Splitting (-fsplit-machine-functions) at the
++        # end of modkern_cflags / modkern_rustflags (after CFLAGS_AUTOFDO_CLANG in
++        # scripts/Makefile.lib), avoiding Clang 22 LTO_NONE .cold indirect 'br x*' jumps
++        # that lack AArch64 BTI landing pads under CONFIG_ARM64_BTI_KERNEL=y.
++        export TOOL_ARGS="${{TOOL_ARGS}} CFLAGS_KERNEL=-fno-split-machine-functions CFLAGS_MODULE=-fno-split-machine-functions RUSTFLAGS_KERNEL=-Cllvm-args=-split-machine-functions=false RUSTFLAGS_MODULE=-Cllvm-args=-split-machine-functions=false"
+     """.format(
+         toolchains_setup_env_var_cmd = toolchains.kernel_setup_env_var_cmd,
+         get_make_jobs_cmd = status.get_volatile_status_cmd(ctx, "MAKE_JOBS"),

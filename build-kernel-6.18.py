@@ -269,7 +269,7 @@ def ensure_workspace_patched(kp6_dir: Path) -> None:
     _apply_patch_idempotent(
         kp6_dir / "build/kernel",
         kp6_dir / "build/kernel/kleaf/impl/ddk/makefiles.bzl",
-        "-fno-stack-protector",
+        "-fno-split-machine-functions",
         patch_dir / "0002-kleaf-ddk-disable-global-stack-protector.patch",
         "2bebe7c443d0e6d5d549fb2a2377dce980d1b15e",
     )
