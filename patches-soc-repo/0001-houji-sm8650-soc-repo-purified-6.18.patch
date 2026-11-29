@@ -16875,6 +16875,73 @@ index 713c501..f9bf31c 100644
  			get_page(page);	/* increment page count */
  			vmf->page = page;
  			return 0; /* success */
+diff --git a/drivers/slimbus/core.c b/drivers/slimbus/core.c
+index af67a25..17d063a 100644
+--- a/drivers/slimbus/core.c
++++ b/drivers/slimbus/core.c
+@@ -347,12 +347,12 @@ static bool slim_eaddr_equal(struct slim_eaddr *a, struct slim_eaddr *b)
+ 		a->instance == b->instance);
+ }
+ 
+-static int slim_match_dev(struct device *dev, void *data)
++static int slim_match_dev(struct device *dev, const void *data)
+ {
+-	struct slim_eaddr *e_addr = data;
++	const struct slim_eaddr *e_addr = data;
+ 	struct slim_device *sbdev = to_slim_device(dev);
+ 
+-	return slim_eaddr_equal(&sbdev->e_addr, e_addr);
++	return slim_eaddr_equal(&sbdev->e_addr, (struct slim_eaddr *)e_addr);
+ }
+ 
+ static struct slim_device *find_slim_device(struct slim_controller *ctrl,
+@@ -395,9 +395,9 @@ struct slim_device *slim_get_device(struct slim_controller *ctrl,
+ }
+ EXPORT_SYMBOL_GPL(slim_get_device);
+ 
+-static int of_slim_match_dev(struct device *dev, void *data)
++static int of_slim_match_dev(struct device *dev, const void *data)
+ {
+-	struct device_node *np = data;
++	const struct device_node *np = data;
+ 	struct slim_device *sbdev = to_slim_device(dev);
+ 
+ 	return (sbdev->dev.of_node == np);
+diff --git a/drivers/slimbus/qcom-ngd-ctrl.c b/drivers/slimbus/qcom-ngd-ctrl.c
+index ec497cd..002e711 100644
+--- a/drivers/slimbus/qcom-ngd-ctrl.c
++++ b/drivers/slimbus/qcom-ngd-ctrl.c
+@@ -1925,10 +1925,8 @@ static int of_qcom_slim_ngd_register(struct device *parent,
+ 		ngd->id = id;
+ 		ngd->pdev->dev.parent = parent;
+ 
+-		ret = driver_set_override(&ngd->pdev->dev,
+-					  &ngd->pdev->driver_override,
+-					  QCOM_SLIM_NGD_DRV_NAME,
+-					  strlen(QCOM_SLIM_NGD_DRV_NAME));
++		ret = device_set_driver_override(&ngd->pdev->dev,
++						 QCOM_SLIM_NGD_DRV_NAME);
+ 		if (ret) {
+ 			platform_device_put(ngd->pdev);
+ 			kfree(ngd);
+@@ -2286,7 +2284,7 @@ static const struct dev_pm_ops qcom_slim_ngd_dev_pm_ops = {
+ 
+ static struct platform_driver qcom_slim_ngd_ctrl_driver = {
+ 	.probe = qcom_slim_ngd_ctrl_probe,
+-	.remove_new = qcom_slim_ngd_ctrl_remove,
++	.remove = qcom_slim_ngd_ctrl_remove,
+ 	.driver	= {
+ 		.name = "qcom,slim-ngd-ctrl",
+ 		.of_match_table = qcom_slim_ngd_dt_match,
+@@ -2295,7 +2293,7 @@ static struct platform_driver qcom_slim_ngd_ctrl_driver = {
+ 
+ static struct platform_driver qcom_slim_ngd_driver = {
+ 	.probe = qcom_slim_ngd_probe,
+-	.remove_new = qcom_slim_ngd_remove,
++	.remove = qcom_slim_ngd_remove,
+ 	.driver	= {
+ 		.name = QCOM_SLIM_NGD_DRV_NAME,
+ 		.pm = &qcom_slim_ngd_dev_pm_ops,
 diff --git a/drivers/soc/qcom/Kconfig b/drivers/soc/qcom/Kconfig
 index 78d8753..20b020e 100644
 --- a/drivers/soc/qcom/Kconfig
@@ -16914,6 +16981,43 @@ index 14ff79a..3650964 100644
  obj-$(CONFIG_QCOM_CRM_V2) += crm-v2.o
  
  obj-$(CONFIG_QCOM_DCC_V2) += dcc_v2.o
+diff --git a/drivers/soc/qcom/adsp_sleepmon.c b/drivers/soc/qcom/adsp_sleepmon.c
+index 5f485bc..e6083b4 100644
+--- a/drivers/soc/qcom/adsp_sleepmon.c
++++ b/drivers/soc/qcom/adsp_sleepmon.c
+@@ -592,7 +592,7 @@ static int sleepmon_rpmsg_callback(struct rpmsg_device *dev, void *data,
+ 		g_adspsleepmon.audio_stats.num_sessions = 0;
+ 		g_adspsleepmon.audio_stats.num_lpi_sessions = 0;
+ 
+-		del_timer(&adspsleep_timer);
++		timer_delete(&adspsleep_timer);
+ 		g_adspsleepmon.timer_pending = false;
+ 		g_adspsleepmon.accumulated_duration = 0;
+ 		g_adspsleepmon.accumulated_resumes = 0;
+@@ -1421,7 +1421,7 @@ static int adspsleepmon_device_release(struct inode *inode, struct file *fp)
+ 				mod_timer(&adspsleep_timer, jiffies + delay * HZ);
+ 				g_adspsleepmon.timer_pending = true;
+ 			} else if (g_adspsleepmon.timer_pending) {
+-				del_timer(&adspsleep_timer);
++				timer_delete(&adspsleep_timer);
+ 				g_adspsleepmon.timer_pending = false;
+ 				g_adspsleepmon.accumulated_duration = 0;
+ 				g_adspsleepmon.accumulated_resumes = 0;
+@@ -1636,7 +1636,7 @@ static long adspsleepmon_device_ioctl(struct file *file,
+ 			mod_timer(&adspsleep_timer, jiffies + delay * HZ);
+ 			g_adspsleepmon.timer_pending = true;
+ 		} else if (g_adspsleepmon.timer_pending) {
+-			del_timer(&adspsleep_timer);
++			timer_delete(&adspsleep_timer);
+ 			g_adspsleepmon.timer_pending = false;
+ 			g_adspsleepmon.accumulated_duration = 0;
+ 			g_adspsleepmon.accumulated_resumes = 0;
+@@ -1963,4 +1963,5 @@ static struct platform_driver adspsleepmon = {
+ 
+ module_platform_driver(adspsleepmon);
+ 
++MODULE_DESCRIPTION("Qualcomm Technologies, Inc. ADSP Sleep Monitor Driver");
+ MODULE_LICENSE("GPL");
 diff --git a/drivers/soc/qcom/cdsprm.c b/drivers/soc/qcom/cdsprm.c
 index 326c2e2..8bea426 100644
 --- a/drivers/soc/qcom/cdsprm.c
@@ -17566,6 +17670,95 @@ index df59469..066678e 100644
  	}
  }
  
+diff --git a/drivers/soc/qcom/minidump_log.c b/drivers/soc/qcom/minidump_log.c
+index 99dc0c4..331fd48 100644
+--- a/drivers/soc/qcom/minidump_log.c
++++ b/drivers/soc/qcom/minidump_log.c
+@@ -16,6 +16,8 @@
+ #include <linux/slab.h>
+ #include <linux/thread_info.h>
+ #include <soc/qcom/minidump.h>
++#include <linux/elf.h>
++#include "minidump_private.h"
+ #include <asm/page.h>
+ #include <asm/memory.h>
+ #include <asm/sections.h>
+@@ -736,7 +738,7 @@ static void md_dump_cgroup_state(char *status, struct sched_entity *se_p,
+ 		md_dump_task_info(task, status, curr);
+ 		return;
+ 	}
+-	nr_running = my_q->nr_running;
++	nr_running = my_q->nr_queued;
+ 	md_dump_align();
+ 	seq_buf_printf(md_runq_seq_buf, "%s: %d process is grouping\n",
+ 				   status, nr_running);
+@@ -996,7 +998,7 @@ static void md_dump_runqueues(void)
+ 			       cpu, rq->nr_running, cpu_curr(cpu)->pid);
+ 		seq_buf_printf(md_runq_seq_buf,
+ 			       "CFS has %d process\n",
+-			       cfs->nr_running);
++			       cfs->nr_queued);
+ 		md_dump_cfs_rq(cfs, cpu_curr(cpu));
+ 		seq_buf_printf(md_runq_seq_buf,
+ 			       "RT has %d process\n",
+@@ -1361,21 +1363,16 @@ static int register_vmap_mem(const char *name, void *virual_addr, size_t dump_le
+ 	return 0;
+ }
+ 
+-struct module_sect_attr {
+-	struct bin_attribute battr;
+-	unsigned long address;
+-};
+-
+ struct module_sect_attrs {
+ 	struct attribute_group grp;
+-	unsigned int nsections;
+-	struct module_sect_attr attrs[];
++	struct bin_attribute attrs[];
+ };
+ 
+ static int md_module_process(struct module *mod)
+ {
+ 	int i;
+ 	bool is_key_module = false;
++	const struct bin_attribute *const *bin_attr;
+ 	unsigned long sec_addr, base_addr;
+ 	unsigned long dump_start, dump_end;
+ 
+@@ -1394,12 +1391,17 @@ static int md_module_process(struct module *mod)
+ 			dump_end = dump_start + mod->mem[MOD_DATA].size;
+ 			if (((dump_end - dump_start) / PAGE_SIZE) <
+ 				msm_minidump_get_available_region()) {
+-				for (i = 0; i < mod->sect_attrs->nsections ; i++) {
+-					sec_addr = mod->sect_attrs->attrs[i].address;
+-					if (sec_addr >= dump_start && sec_addr < dump_end) {
+-						seq_buf_printf(md_mod_info_seq_buf, ", %s: %lx",
+-							mod->sect_attrs->attrs[i].battr.attr.name,
+-									sec_addr);
++				if (mod->sect_attrs && mod->sect_attrs->grp.bin_attrs) {
++					for (bin_attr = mod->sect_attrs->grp.bin_attrs;
++					     *bin_attr; bin_attr++) {
++						sec_addr = (unsigned long)(*bin_attr)->private;
++						if (sec_addr >= dump_start &&
++						    sec_addr < dump_end) {
++							seq_buf_printf(md_mod_info_seq_buf,
++								       ", %s: %lx",
++								       (*bin_attr)->attr.name,
++								       sec_addr);
++						}
+ 					}
+ 				}
+ 				register_vmap_mem(mod->name, (void *)dump_start,
+diff --git a/drivers/soc/qcom/minidump_memory.c b/drivers/soc/qcom/minidump_memory.c
+index 73199bf..b0bc9d5 100644
+--- a/drivers/soc/qcom/minidump_memory.c
++++ b/drivers/soc/qcom/minidump_memory.c
+@@ -1524,4 +1524,4 @@ int md_minidump_memory_init(void)
+ 	return error;
+ }
+ 
+-MODULE_IMPORT_NS(DMA_BUF);
++MODULE_IMPORT_NS("DMA_BUF");
 diff --git a/drivers/soc/qcom/modules.bzl b/drivers/soc/qcom/modules.bzl
 index 2f046fb..524cfaf 100644
 --- a/drivers/soc/qcom/modules.bzl
@@ -17768,6 +17961,17 @@ index 19fefc6..0a410a0 100644
  }
  
  static inline bool is_mpam_available(void)
+diff --git a/drivers/soc/qcom/msm_minidump.c b/drivers/soc/qcom/msm_minidump.c
+index ad21ac3..fdda427 100644
+--- a/drivers/soc/qcom/msm_minidump.c
++++ b/drivers/soc/qcom/msm_minidump.c
+@@ -443,5 +443,5 @@ int msm_minidump_driver_probe(const struct md_init_data *data)
+ EXPORT_SYMBOL_GPL(msm_minidump_driver_probe);
+ 
+ MODULE_DESCRIPTION("MSM Mini Dump Driver");
+-MODULE_IMPORT_NS(MINIDUMP);
++MODULE_IMPORT_NS("MINIDUMP");
+ MODULE_LICENSE("GPL");
 diff --git a/drivers/soc/qcom/msm_performance.c b/drivers/soc/qcom/msm_performance.c
 index 4d8bdd6..ac20817 100644
 --- a/drivers/soc/qcom/msm_performance.c
@@ -17866,6 +18070,19 @@ index 87ec8e9..dcac9ca 100644
  	.driver = {
  		.name = "qcom_stats",
  		.of_match_table = qcom_stats_table,
+diff --git a/drivers/soc/qcom/qcom_va_minidump.c b/drivers/soc/qcom/qcom_va_minidump.c
+index 7a34b19..f7994c6 100644
+--- a/drivers/soc/qcom/qcom_va_minidump.c
++++ b/drivers/soc/qcom/qcom_va_minidump.c
+@@ -797,7 +797,7 @@ static int qcom_va_md_driver_probe(struct platform_device *pdev)
+ 		return -ENOMEM;
+ 
+ 	for (i = 0; i < count; i++)
+-		pages[i] = nth_page(page, i);
++		pages[i] = page + i;
+ 
+ 	vaddr = vmap(pages, count, VM_DMA_COHERENT, pgprot_dmacoherent(PAGE_KERNEL));
+ 	kfree(pages);
 diff --git a/drivers/soc/qcom/qcom_wdt_core.c b/drivers/soc/qcom/qcom_wdt_core.c
 index 027e10c..e0b27e7 100644
 --- a/drivers/soc/qcom/qcom_wdt_core.c
@@ -21265,10 +21482,10 @@ index bf1bb6f..1947a19 100644
 +    # kp6 system_dlkm already provides upstream 6.18 zsmalloc.ko.
 +    pass
 diff --git a/modules-lists/modules.list.msm.pineapple b/modules-lists/modules.list.msm.pineapple
-index a695ed8..0ca704f 100644
+index a695ed8..0b351aa 100644
 --- a/modules-lists/modules.list.msm.pineapple
 +++ b/modules-lists/modules.list.msm.pineapple
-@@ -1,74 +1,85 @@
+@@ -1,74 +1,93 @@
  # SPDX-License-Identifier: GPL-2.0-only
 -# Copyright (c) 2023, Qualcomm Innovation Center, Inc. All rights reserved.
 -qcom_wdt_core.ko
@@ -21309,9 +21526,18 @@ index a695ed8..0ca704f 100644
 +qcom_tsens.ko
 +qcom_dma_heaps.ko
 +qcom_iommu_util.ko
++iommu-logger.ko
 +qcom-reboot-reason.ko
-+qcom_tzmem.ko
 +qcom-scm.ko
++qcom_ipc_logging.ko
++minidump.ko
++qcom_va_minidump.ko
++memory_dump_v2.ko
++dmesg_dumper.ko
++gh_tlmm_vm_mem_access.ko
++adsp_sleepmon.ko
++slimbus.ko
++slim-qcom-ngd-ctrl.ko
 +cmd-db.ko
 +qcom_rpmh.ko
 +icc-clk.ko
@@ -21327,7 +21553,6 @@ index a695ed8..0ca704f 100644
  rpmh-regulator.ko
 -videocc-pineapple.ko
 +spmi-pmic-arb.ko
-+regmap-spmi.ko
 +qcom-spmi-pmic.ko
 +nvmem_qcom-spmi-sdam.ko
 +rtc-pm8xxx.ko

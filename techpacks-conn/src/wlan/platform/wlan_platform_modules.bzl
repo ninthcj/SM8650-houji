@@ -174,16 +174,19 @@ def _define_modules_for_target_variant(target, variant):
             deps += select({
                   "//build/qcom_build_extensions:qtisocrepo_true": [
                     "//soc-repo:{}/drivers/iommu/qcom_iommu_util".format(tv),
+                    "//soc-repo:{}/kernel/trace/qcom_ipc_logging".format(tv),
                     "//soc-repo:{}/drivers/soc/qcom/qcom_ramdump".format(tv),
                     "//soc-repo:{}/drivers/soc/qcom/socinfo".format(tv),
                     "//soc-repo:{}/drivers/soc/qcom/pdr_interface".format(tv),
                     "//soc-repo:{}/drivers/remoteproc/rproc_qcom_common".format(tv),
+                    "//soc-repo:{}/drivers/soc/qcom/memory_dump_v2".format(tv),
                     "//soc-repo:{}/drivers/soc/qcom/smem".format(tv),
                     "//soc-repo:{}/drivers/bus/mhi/host/mhi".format(tv),
                     "//soc-repo:{}/drivers/pinctrl/qcom/pinctrl-msm".format(tv),
                     "//soc-repo:{}/drivers/soc/qcom/cmd-db".format(tv),
                     "//soc-repo:{}/drivers/soc/qcom/qcom_aoss".format(tv),
                     "//soc-repo:{}/drivers/pci/controller/pci-msm-drv".format(tv),
+                    "//soc-repo:{}/drivers/soc/qcom/minidump".format(tv),
                 ],
                     "//build/qcom_build_extensions:qtisocrepo_false": [],
             })

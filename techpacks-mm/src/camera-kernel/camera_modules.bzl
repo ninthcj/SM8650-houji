@@ -33,6 +33,8 @@ def _define_module(target, variant, lunch_target=None):
             "//soc-repo:{}/drivers/soc/qcom/mdt_loader".format(tv),
             "//soc-repo:{}/drivers/soc/qcom/llcc-qcom".format(tv),
             "//soc-repo:{}/drivers/soc/qcom/mem_buf/mem_buf_dev".format(tv),
+            "//soc-repo:{}/drivers/soc/qcom/qcom_va_minidump".format(tv),
+            "//soc-repo:{}/drivers/soc/qcom/minidump".format(tv),
             "//soc-repo:{}/drivers/soc/qcom/socinfo".format(tv),
             "//soc-repo:{}/drivers/soc/qcom/{}".format(tv, "crm" if target == "pineapple" else "crm-v2"),
             "//soc-repo:{}/drivers/iommu/msm_dma_iommu_mapping".format(tv),

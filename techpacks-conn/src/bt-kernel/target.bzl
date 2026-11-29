@@ -5,10 +5,12 @@ def define_pineapple():
         target = "pineapple",
         modules = [
             "btpower",
+            "bt_fm_slim",
             "btfmcodec",
         ],
         config_options = [
             "CONFIG_MSM_BT_POWER",
+            "CONFIG_BTFM_SLIM",
             "CONFIG_BTFM_CODEC",
         ]
     )

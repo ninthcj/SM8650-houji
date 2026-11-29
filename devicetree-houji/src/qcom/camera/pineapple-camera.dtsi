@@ -1333,7 +1333,9 @@
 			status = "ok";
 		};
 	};
+};
 
+&{/} {
 	qcom,cam_smmu {
 		compatible = "qcom,msm-cam-smmu", "simple-bus";
 		status = "ok";
@@ -1565,6 +1567,10 @@
 			qti,smmu-proxy-cb-id = <QTI_SMMU_PROXY_CAMERA_CB>;
 		};
 	};
+};
+
+&soc {
+	interrupt-parent = <&intc>;
 
 	qcom,cam-cpas@ac13000 {
 		cell-index = <0>;

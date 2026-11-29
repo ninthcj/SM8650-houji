@@ -115,11 +115,8 @@ KLEAF_WORKSPACE_LINKS = [
     ("build/BUILD.bazel", "kernel/BUILD.bazel"),
     ("build/abi", "kernel/abi"),
     ("build/build_utils.sh", "kernel/build_utils.sh"),
-    ("build/config.sh", "kernel/config.sh"),
-    ("build/envsetup.sh", "kernel/envsetup.sh"),
     ("build/kleaf", "kernel/kleaf"),
     ("build/_setup_env.sh", "kernel/_setup_env.sh"),
-    ("build/_wrapper_common.sh", "kernel/_wrapper_common.sh"),
     ("build/prebuilts/kernel-build-tools", "../../prebuilts/kernel-build-tools"),
     ("build/msm_kernel_extensions.bzl", "../soc-repo/kleaf-scripts/msm_kernel_extensions.bzl"),
     ("build/qcom_build_extensions", "../soc-repo/qcom_build_extensions"),
@@ -156,16 +153,13 @@ FORBIDDEN_PURIFIED_MODULES = frozenset({
     "msm_show_epoch.ko", "msm_show_resume_irq.ko", "llcc_perfmon.ko",
     "qcom_logbuf_boot_log.ko", "qcom_logbuf_vendor_hooks.ko", "f_fs_ipc_log.ko",
     "phy-qcom-ufs-qrbtc-sdm845.ko",
-    "qcom_ipc_logging.ko", "iommu-logger.ko", "minidump.ko", "qcom_va_minidump.ko",
-    "memory_dump_v2.ko", "dcc_v2.ko", "usb_f_qdss.ko", "dmesg_dumper.ko",
-    "dump_display.ko", "core_hang_detect.ko", "adsp_sleepmon.ko", "cpucp_log.ko",
+    "dcc_v2.ko", "usb_f_qdss.ko",
+    "dump_display.ko", "core_hang_detect.ko", "cpucp_log.ko",
     "tz_log_dlkm.ko", "charger-ulog-glink.ko", "pmic-pon-log.ko",
     "sysmon_subsystem_stats.ko", "mi_md_kmsg.ko",
     "wcd9378_dlkm.ko", "wcd9378_slave_dlkm.ko", "wcd937x_dlkm.ko", "wcd937x_slave_dlkm.ko",
-    "wcd938x_dlkm.ko", "wcd938x_slave_dlkm.ko", "hdmi_dlkm.ko",
-    "bt_fm_slim.ko", "slim-qcom-ngd-ctrl.ko", "slimbus.ko",
+    "wcd938x_dlkm.ko", "wcd938x_slave_dlkm.ko",
     "icnss2.ko", "phy-qcom-emu.ko", "phy-generic.ko", "pinctrl-spmi-mpp.ko",
-    "gh_tlmm_vm_mem_access.ko",
 })
 
 EXCLUDED_BAZEL_TARGETS = frozenset({
@@ -252,10 +246,7 @@ def ensure_workspace_patched(kp6_dir: Path) -> None:
     if not soc.exists():
         raise FileNotFoundError(f"Missing {soc}; pass --sync-kp6 to fetch pinned AOSP + Qualcomm KP6 repositories.")
 
-    if not (
-        (soc / "configs/pineapple_perf.bzl").is_file()
-        and '"CONFIG_IPC_LOGGING": "n"' in (soc / "configs/pineapple_perf.bzl").read_text(errors="replace")
-    ):
+    if not (soc / "configs/pineapple_perf.bzl").is_file():
         head = subprocess.check_output(["git", "-C", str(soc), "rev-parse", "HEAD"], text=True).strip()
         if head != EXPECTED_SOC_BASE_COMMIT:
             print(f"WARNING: soc-repo HEAD {head} != expected {EXPECTED_SOC_BASE_COMMIT}", file=sys.stderr)
@@ -263,14 +254,17 @@ def ensure_workspace_patched(kp6_dir: Path) -> None:
         if status:
             raise RuntimeError(f"soc-repo has unexpected partial modifications before patching:\n{status}")
         run(["git", "-C", str(soc), "apply", "--whitespace=nowarn", str(patch_dir / "0001-houji-sm8650-soc-repo-purified-6.18.patch")])
-        untracked_dir = patch_dir / "untracked"
-        for src in sorted(untracked_dir.rglob("*")):
-            if src.is_file():
-                rel = src.relative_to(untracked_dir)
-                dst = soc / rel
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src, dst)
-        print("Applied 0001-houji-sm8650-soc-repo-purified-6.18.patch and untracked files onto soc-repo.")
+        print("Applied 0001-houji-sm8650-soc-repo-purified-6.18.patch onto soc-repo.")
+
+    untracked_dir = patch_dir / "untracked"
+    for src in sorted(untracked_dir.rglob("*")):
+        if src.is_file():
+            rel = src.relative_to(untracked_dir)
+            dst = soc / rel
+            if dst.is_file() and dst.read_bytes() == src.read_bytes():
+                continue
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
 
     _apply_patch_idempotent(
         kp6_dir / "build/kernel",
@@ -365,14 +359,17 @@ def bazel_common_and_override_flags(bazel_cache: Path) -> tuple[list[str], list[
 
 
 def locate_bazel_bin(kp6_dir: Path, bazel_cache: Path) -> Path:
+    candidates: list[Path] = []
+    for pat in ("user/*/execroot/_main/bazel-out/k8-fastbuild/bin", "bazel-cache/*/execroot/_main/bazel-out/k8-fastbuild/bin"):
+        for c in sorted(bazel_cache.glob(pat)):
+            if c.is_dir() and (c / "common").is_dir():
+                candidates.append(c)
+    if candidates:
+        return max(candidates, key=lambda p: p.stat().st_mtime)
     direct = kp6_dir / "bazel-bin"
     if direct.exists() and (direct / "common").is_dir():
         return direct.resolve()
-    for pat in ("user/*/execroot/_main/bazel-out/k8-fastbuild/bin", "bazel-cache/*/execroot/_main/bazel-out/k8-fastbuild/bin"):
-        for c in sorted(bazel_cache.glob(pat)):
-            if c.is_dir():
-                return c
-    raise FileNotFoundError(f"Could not locate bazel-out/k8-fastbuild/bin under {kp6_dir} or {bazel_cache}")
+    raise FileNotFoundError(f"Could not locate bazel-out/k8-fastbuild/bin under {bazel_cache} or {kp6_dir}")
 
 
 def query_active_ext_targets(kp6_dir: Path, bazel_cache: Path) -> list[str]:
@@ -563,18 +560,23 @@ def stage_and_verify(kp6_dir: Path, bazel_cache: Path, staged_dir: Path) -> int:
         bin_dir / "common/kernel_aarch64_config/out_dir/.config",
         bin_dir / "common/kernel_aarch64/.config",
     ], "pure GKI .config")
-    img_src = pick_first_existing([soc_dist / "Image", bin_dir / "common/kernel_aarch64/Image"], "Image")
-    sym_src = pick_first_existing([soc_dist / "vmlinux.symvers", bin_dir / "common/kernel_aarch64/vmlinux.symvers"], "vmlinux.symvers")
+    img_src = pick_first_existing([bin_dir / "common/kernel_aarch64/Image", soc_dist / "Image"], "Image")
+    sym_src = pick_first_existing([bin_dir / "common/kernel_aarch64/vmlinux.symvers", soc_dist / "vmlinux.symvers"], "vmlinux.symvers")
     abi_src = pick_first_existing([
-        soc_dist / "abi_symbollist",
         bin_dir / "common/kernel_aarch64/abi_symbollist",
         bin_dir / "common/kernel_aarch64_kmi_symbol_list/abi_symbollist",
+        soc_dist / "abi_symbollist",
     ], "abi_symbollist")
-    perf_cfg_src = pick_first_existing([soc_dist / ".config", bin_dir / "soc-repo/pineapple_perf_dtb_build/.config", pure_gki_cfg], "pineapple_perf .config")
+    perf_cfg_src = pick_first_existing([
+        bin_dir / "soc-repo/pineapple_perf_config/out_dir/.config",
+        bin_dir / "soc-repo/pineapple_perf_dtb_build/.config",
+        soc_dist / ".config",
+        pure_gki_cfg,
+    ], "pineapple_perf .config")
     sys_tar_src = pick_first_existing([
-        soc_dist / "system_dlkm_staging_archive.tar.gz",
         bin_dir / "common/kernel_aarch64_images/system_dlkm_staging_archive.tar.gz",
         bin_dir / "common/kernel_aarch64_system_dlkm_image/system_dlkm_staging_archive.tar.gz",
+        soc_dist / "system_dlkm_staging_archive.tar.gz",
     ], "system_dlkm_staging_archive.tar.gz")
 
     for dst_name, src_path in {
@@ -619,7 +621,6 @@ def stage_and_verify(kp6_dir: Path, bazel_cache: Path, staged_dir: Path) -> int:
     sys_dlkm_set = set(sys_dlkm_kos)
 
     sources = [
-        ("soc-repo", soc_dist if soc_dist.is_dir() else bin_dir / "soc-repo"),
         ("soc-repo", bin_dir / "soc-repo"),
         ("techpacks", bin_dir / "vendor"),
         ("xiaomi-modules", bin_dir / "xiaomi-modules"),

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# Kleaf ddk_module definitions for all 13 Xiaomi 14 (houji, SM8650 pineapple)
-# out-of-tree BSP modules targeting strict GKI 2.0 android16-6.12 (KERNEL.PLATFORM.5.0).
+# Kleaf ddk_module definitions for the 10 purified Xiaomi 14 (houji, SM8650 pineapple)
+# out-of-tree BSP modules targeting strict GKI 2.0 android17-6.18 (KERNEL.PLATFORM.6.0).
 
 load("//build/kernel/kleaf:kernel.bzl", "ddk_module")
 load("//build/bazel_common_rules/dist:dist.bzl", "copy_to_dist_dir")
@@ -101,11 +101,13 @@ def define_xiaomi_bsp_modules(target = "pineapple", variant = "gki"):
             "nfc/nxp-nci/include/uapi/linux/nfc",
         ],
         copts = [
+            "-DCONFIG_IPC_LOGGING=1",
             "-include",
             "config/gki_nfc_conf.h",
         ],
         deps = soc_headers + [
             "//soc-repo:{}/drivers/pinctrl/qcom/pinctrl-msm".format(tv),
+            "//soc-repo:{}/kernel/trace/qcom_ipc_logging".format(tv),
         ],
         kernel_build = kernel_build,
         visibility = ["//visibility:public"],
