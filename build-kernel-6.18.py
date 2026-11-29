@@ -32,57 +32,52 @@ KERNEL_DIR = Path(__file__).resolve().parent
 REPO_ROOT = KERNEL_DIR
 PROJECT_ROOT = REPO_ROOT.parent
 
-EXPECTED_COMMON_COMMIT = "f2cb2a697d859f06dfce050650b418e904f98ff7"
-EXPECTED_SOC_BASE_COMMIT = "d08fc445800a9ed9466ffed45620a3e69cb43e36"
-EXPECTED_RELEASE = "6.18.39-android17-6-gf2cb2a697d85-4k"
-
 AOSP_BASE = "https://android.googlesource.com"
 CLO_BASE = "https://git.codelinaro.org/clo/la"
 
-# Exact verified git repositories & commit SHAs comprising the hermetic KP6 workspace.
-KP6_PINNED_REPOS: tuple[tuple[str, str, str], ...] = (
-    ("common", f"{AOSP_BASE}/kernel/common", EXPECTED_COMMON_COMMIT),
-    ("build/kernel", f"{AOSP_BASE}/kernel/build", "2bebe7c443d0e6d5d549fb2a2377dce980d1b15e"),
-    ("build/bazel_common_rules", f"{CLO_BASE}/kernel_platform/build/bazel_common_rules.git", "17ed69d097b3ea08d86ee93d3c898f9b9cc304b4"),
-    ("soc-repo", f"{CLO_BASE}/kernel/qcom.git", EXPECTED_SOC_BASE_COMMIT),
-    ("qcom/opensource/devicetree", f"{CLO_BASE}/platform/vendor/qcom-opensource/devicetree.git", "0e8fa33bcdcc121faa9b1160673031a1b586a5f3"),
-    ("tools/mkbootimg", f"{CLO_BASE}/kernel_platform/system/tools/mkbootimg.git", "fbb061b39bfe93ff7f564f22e5e7ab528e292528"),
-    ("external/qcom-dtc", f"{CLO_BASE}/kernel_platform/external/dtc.git", "92532f48874eb59ba34f5d0e0df236fe0ffbfd1e"),
-    ("prebuilts/ndk-r26", f"{CLO_BASE}/kernel_platform/toolchain/prebuilts/ndk/r26.git", "e535051ebc04204cec44bde38f62385d63180388"),
-    ("prebuilts/clang/host/linux-x86", f"{AOSP_BASE}/platform/prebuilts/clang/host/linux-x86", "29182889399818f97baa65ea238c80e8117981eb"),
-    ("prebuilts/build-tools", f"{AOSP_BASE}/platform/prebuilts/build-tools", "e25d4821f50af3f6e0b87d7751dfd27037445fe5"),
-    ("prebuilts/clang-tools", f"{AOSP_BASE}/platform/prebuilts/clang-tools", "4155cb466dcd9b53c6f873829c53aa6f905449dd"),
-    ("prebuilts/kernel-build-tools", f"{AOSP_BASE}/kernel/prebuilts/build-tools", "78af2daf5d9d36fc6e1ddb28ee0d7b6516709eb4"),
-    ("prebuilts/rust-toolchain/linux-x86", f"{AOSP_BASE}/platform/prebuilts/rust-toolchain/linux-x86", "844e1621bcf67c25ceae15bdd3ddd698cbe8df7c"),
-    ("prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8", f"{AOSP_BASE}/platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8", "b1d5a0acb5df6aed7db41faedd5ff06496df6141"),
-    ("external/argp-standalone", f"{AOSP_BASE}/platform/external/argp-standalone", "29ae3b2a652d911463989a0274581553ae210bec"),
-    ("external/avb", f"{AOSP_BASE}/platform/external/avb", "514f55780226bd2832b13442e7d59966153c1283"),
-    ("external/bazelbuild-bazel-central-registry", f"{AOSP_BASE}/platform/external/bazelbuild-bazel-central-registry", "37c7fdc1ef273e518f1ded9495c5fc3afc2dabe9"),
-    ("external/bazelbuild-platforms", f"{AOSP_BASE}/platform/external/bazelbuild-platforms", "3898a9b2e50a74bfb160dc4f0bf1272ec069ec4a"),
-    ("external/bazelbuild-rules_cc", f"{AOSP_BASE}/platform/external/bazelbuild-rules_cc", "404dee97d87af768861d6132d50ff2d05764a330"),
-    ("external/bazelbuild-rules_license", f"{AOSP_BASE}/platform/external/bazelbuild-rules_license", "299fc8d0c4b73b8b02a13e85bb147a1cc68d54e2"),
-    ("external/bazelbuild-rules_pkg", f"{AOSP_BASE}/platform/external/bazelbuild-rules_pkg", "dfa24037af2af74ccbe49c71239bf3e1f57e165c"),
-    ("external/bazelbuild-rules_python", f"{AOSP_BASE}/platform/external/bazelbuild-rules_python", "69d171976d1e64086fc4eaedea0742acf2b431ac"),
-    ("external/bazelbuild-rules_rust", f"{AOSP_BASE}/platform/external/bazelbuild-rules_rust", "4d485a2924e0fe6d4f6e476fbab76b5dd6d70428"),
-    ("external/bazelbuild-rules_shell", f"{AOSP_BASE}/platform/external/bazelbuild-rules_shell", "c4e9ac5cc4bcaf43c98deade100a1ab2651ead35"),
-    ("external/bazel-contrib-bazel_features", f"{AOSP_BASE}/platform/external/bazel-contrib-bazel_features", "b0305957ee55fc3c2401ec3f2fe476276e350904"),
-    ("external/bazel-contrib-rules_devicetree", f"{AOSP_BASE}/platform/external/bazel-contrib-rules_devicetree", "1664374016a47b392b1a16df5d460479975c3998"),
-    ("external/bazel-contrib-supply-chain", f"{AOSP_BASE}/platform/external/bazel-contrib-supply-chain", "23bc331c0a9874dad8a49bcf4fc518613f64c3e1"),
-    ("external/bazel-skylib", f"{AOSP_BASE}/platform/external/bazel-skylib", "dd13671f0fd8fb53f513e03d56e037a0d88a114f"),
-    ("external/dtc", f"{AOSP_BASE}/platform/external/dtc", "b1b38550eb3c0df409295aa93560356e12c7fb7d"),
-    ("external/dwarves", f"{AOSP_BASE}/platform/external/dwarves", "d884153887ce06fec729061016f7a0b412f08fc6"),
-    ("external/kmod", f"{AOSP_BASE}/platform/external/kmod", "720e028e1c864ccfb61b2befad2c38f3f511cf86"),
-    ("external/libcap", f"{AOSP_BASE}/platform/external/libcap", "6c0cfcad103ffa9fa0feb570644ac925b7ae944c"),
-    ("external/libcap-ng", f"{AOSP_BASE}/platform/external/libcap-ng", "1ee5524f0bfcbbf9c6e4bc7c6aa2181e902f5d79"),
-    ("external/lz4", f"{AOSP_BASE}/platform/external/lz4", "1370096b77602666f8e1f2550aaa489b6867939a"),
-    ("external/obstack", f"{AOSP_BASE}/platform/external/obstack", "d4e6bd505ba5868e89d00cf1613f1629e31c15cb"),
-    ("external/pigz", f"{AOSP_BASE}/platform/external/pigz", "9bc9fa17d499ddde88b77820f6d063e16c0cdd42"),
-    ("external/python/absl-py", f"{AOSP_BASE}/platform/external/python/absl-py", "a63f315f9cc96721e6b78e2ca93a562d9ee913a3"),
-    ("external/rust/android-crates-io", f"{AOSP_BASE}/platform/external/rust/android-crates-io", "6d25dfba2c7f9c91805f4a783bce9d7ab283f8c5"),
-    ("external/toybox", f"{AOSP_BASE}/platform/external/toybox", "7c1c6410fe50cd5b5b1c1d4690a43b15ad80df86"),
-    ("external/zlib", f"{AOSP_BASE}/platform/external/zlib", "ba77121a327c13eb7a446cde5997df1453a87355"),
-    ("external/zopfli", f"{AOSP_BASE}/platform/external/zopfli", "a2eb9ba9578db4a4a0c86234483f13d9cd3ce93b"),
-    ("external/zstd", f"{AOSP_BASE}/platform/external/zstd", "b000196fb5a7988dd038b4b856ab6be0f91c1f9e"),
+KP6_ROLLING_REPOS: tuple[tuple[str, str, str], ...] = (
+    ("common", f"{AOSP_BASE}/kernel/common", "android17-6.18"),
+    ("build/kernel", f"{AOSP_BASE}/kernel/build", "main-kernel-2026"),
+    ("build/bazel_common_rules", f"{CLO_BASE}/kernel_platform/build/bazel_common_rules.git", "ks-kernel.lnx.5.0.r44-rel"),
+    ("soc-repo", f"{CLO_BASE}/kernel/qcom.git", "kernel.lnx.6.12.r69-rel"),
+    ("qcom/opensource/devicetree", f"{CLO_BASE}/platform/vendor/qcom-opensource/devicetree.git", "kernel.lnx.6.12.r69-rel"),
+    ("tools/mkbootimg", f"{CLO_BASE}/kernel_platform/system/tools/mkbootimg.git", "ks-kernel.lnx.5.0.r44-rel"),
+    ("external/qcom-dtc", f"{CLO_BASE}/kernel_platform/external/dtc.git", "kernel.build.lnx.3.0.r49-rel"),
+    ("prebuilts/ndk-r26", f"{CLO_BASE}/kernel_platform/toolchain/prebuilts/ndk/r26.git", "ks-kernel.lnx.5.0.r36-rel"),
+    ("prebuilts/clang/host/linux-x86", f"{AOSP_BASE}/platform/prebuilts/clang/host/linux-x86", "main-kernel-2026"),
+    ("prebuilts/build-tools", f"{AOSP_BASE}/platform/prebuilts/build-tools", "main-kernel-2026"),
+    ("prebuilts/clang-tools", f"{AOSP_BASE}/platform/prebuilts/clang-tools", "main-kernel-2026"),
+    ("prebuilts/kernel-build-tools", f"{AOSP_BASE}/kernel/prebuilts/build-tools", "main-kernel-2026"),
+    ("prebuilts/rust-toolchain/linux-x86", f"{AOSP_BASE}/platform/prebuilts/rust-toolchain/linux-x86", "main-kernel-2026"),
+    ("prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8", f"{AOSP_BASE}/platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8", "main-kernel-2026"),
+    ("external/argp-standalone", f"{AOSP_BASE}/platform/external/argp-standalone", "main-kernel-2026"),
+    ("external/avb", f"{AOSP_BASE}/platform/external/avb", "main-kernel-2026"),
+    ("external/bazelbuild-bazel-central-registry", f"{AOSP_BASE}/platform/external/bazelbuild-bazel-central-registry", "main-kernel-2026"),
+    ("external/bazelbuild-platforms", f"{AOSP_BASE}/platform/external/bazelbuild-platforms", "main-kernel-2026"),
+    ("external/bazelbuild-rules_cc", f"{AOSP_BASE}/platform/external/bazelbuild-rules_cc", "main-kernel-2026"),
+    ("external/bazelbuild-rules_license", f"{AOSP_BASE}/platform/external/bazelbuild-rules_license", "main-kernel-2026"),
+    ("external/bazelbuild-rules_pkg", f"{AOSP_BASE}/platform/external/bazelbuild-rules_pkg", "main-kernel-2026"),
+    ("external/bazelbuild-rules_python", f"{AOSP_BASE}/platform/external/bazelbuild-rules_python", "main-kernel-2026"),
+    ("external/bazelbuild-rules_rust", f"{AOSP_BASE}/platform/external/bazelbuild-rules_rust", "main-kernel-2026"),
+    ("external/bazelbuild-rules_shell", f"{AOSP_BASE}/platform/external/bazelbuild-rules_shell", "main-kernel-2026"),
+    ("external/bazel-contrib-bazel_features", f"{AOSP_BASE}/platform/external/bazel-contrib-bazel_features", "main-kernel-2026"),
+    ("external/bazel-contrib-rules_devicetree", f"{AOSP_BASE}/platform/external/bazel-contrib-rules_devicetree", "main-kernel-2026"),
+    ("external/bazel-contrib-supply-chain", f"{AOSP_BASE}/platform/external/bazel-contrib-supply-chain", "main-kernel-2026"),
+    ("external/bazel-skylib", f"{AOSP_BASE}/platform/external/bazel-skylib", "main-kernel-2026"),
+    ("external/dtc", f"{AOSP_BASE}/platform/external/dtc", "main-kernel-2026"),
+    ("external/dwarves", f"{AOSP_BASE}/platform/external/dwarves", "main-kernel-2026"),
+    ("external/kmod", f"{AOSP_BASE}/platform/external/kmod", "main-kernel-2026"),
+    ("external/libcap", f"{AOSP_BASE}/platform/external/libcap", "main-kernel-2026"),
+    ("external/libcap-ng", f"{AOSP_BASE}/platform/external/libcap-ng", "main-kernel-2026"),
+    ("external/lz4", f"{AOSP_BASE}/platform/external/lz4", "main-kernel-2026"),
+    ("external/obstack", f"{AOSP_BASE}/platform/external/obstack", "main-kernel-2026"),
+    ("external/pigz", f"{AOSP_BASE}/platform/external/pigz", "main-kernel-2026"),
+    ("external/python/absl-py", f"{AOSP_BASE}/platform/external/python/absl-py", "main-kernel-2026"),
+    ("external/rust/android-crates-io", f"{AOSP_BASE}/platform/external/rust/android-crates-io", "main-kernel-2026"),
+    ("external/toybox", f"{AOSP_BASE}/platform/external/toybox", "main-kernel-2026"),
+    ("external/zlib", f"{AOSP_BASE}/platform/external/zlib", "main-kernel-2026"),
+    ("external/zopfli", f"{AOSP_BASE}/platform/external/zopfli", "main-kernel-2026"),
+    ("external/zstd", f"{AOSP_BASE}/platform/external/zstd", "main-kernel-2026"),
 )
 
 VENDOR_TECHPACK_LINKS = [
@@ -185,14 +180,10 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def _fetch_pinned_git_repo(dst: Path, url: str, sha: str) -> str:
+def _sync_rolling_git_repo(dst: Path, url: str, ref: str) -> str:
     if dst.is_symlink():
         return f"SKIP symlink {dst}"
-    if (dst / ".git").exists():
-        cur = subprocess.run(["git", "-C", str(dst), "rev-parse", "HEAD"], text=True, capture_output=True)
-        if cur.returncode == 0 and cur.stdout.strip() == sha:
-            return f"OK cached {dst.name} @ {sha[:12]}"
-    else:
+    if not (dst / ".git").exists():
         dst.mkdir(parents=True, exist_ok=True)
         subprocess.run(["git", "init", "-q"], cwd=dst, check=True)
     rems = subprocess.check_output(["git", "-C", str(dst), "remote"], text=True).split()
@@ -200,30 +191,29 @@ def _fetch_pinned_git_repo(dst: Path, url: str, sha: str) -> str:
         subprocess.run(["git", "-C", str(dst), "remote", "set-url", "origin", url], check=True)
     else:
         subprocess.run(["git", "-C", str(dst), "remote", "add", "origin", url], check=True)
-    subprocess.run(["git", "-C", str(dst), "fetch", "--depth=1", "--no-tags", "origin", sha], check=True)
+    subprocess.run(["git", "-C", str(dst), "fetch", "--depth=1", "--no-tags", "origin", ref], check=True)
     subprocess.run(["git", "-C", str(dst), "checkout", "-q", "--detach", "FETCH_HEAD"], check=True)
-    return f"FETCHED {dst} @ {sha[:12]}"
+    head = subprocess.check_output(["git", "-C", str(dst), "rev-parse", "--short=12", "HEAD"], text=True).strip()
+    return f"SYNCED {dst} ({ref}) @ {head}"
 
 
 def sync_kp6(kp6_dir: Path, rom_dir: Path | None, jobs: int) -> None:
     kp6_dir.mkdir(parents=True, exist_ok=True)
 
-    # Reuse ROM clang-r596125 prebuilt via symlink if available locally to save ~6 GB download;
-    # otherwise _fetch_pinned_git_repo downloads the exact AOSP prebuilt commit.
     clang_dst = kp6_dir / "prebuilts/clang/host/linux-x86"
     if not clang_dst.exists() and rom_dir:
         rom_clang = rom_dir / "prebuilts/clang/host/linux-x86"
-        if (rom_clang / "clang-r596125/bin/clang").is_file():
+        if any(rom_clang.glob("clang-*/bin/clang")):
             clang_dst.parent.mkdir(parents=True, exist_ok=True)
             clang_dst.symlink_to(rom_clang.resolve())
-            print(f"Reused local clang-r596125 prebuilt from {rom_clang}")
+            print(f"Reused local clang prebuilt tree from {rom_clang}")
 
     workers = max(1, min(jobs, 8))
-    print(f"Syncing {len(KP6_PINNED_REPOS)} pinned KP6 repositories (parallel={workers})...", flush=True)
+    print(f"Syncing {len(KP6_ROLLING_REPOS)} rolling KP6 repositories (parallel={workers})...", flush=True)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futs = {
-            pool.submit(_fetch_pinned_git_repo, kp6_dir / rel, url, sha): rel
-            for rel, url, sha in KP6_PINNED_REPOS
+            pool.submit(_sync_rolling_git_repo, kp6_dir / rel, url, ref): rel
+            for rel, url, ref in KP6_ROLLING_REPOS
         }
         for fut in as_completed(futs):
             rel = futs[fut]
@@ -231,12 +221,9 @@ def sync_kp6(kp6_dir: Path, rom_dir: Path | None, jobs: int) -> None:
             print(f"  [{rel}] {msg}", flush=True)
 
 
-def _apply_patch_idempotent(repo_dir: Path, marker_file: Path, needle: str, patch_file: Path, expected_base: str) -> None:
+def _apply_patch_idempotent(repo_dir: Path, marker_file: Path, needle: str, patch_file: Path) -> None:
     if marker_file.is_file() and needle in marker_file.read_text(errors="replace"):
         return
-    head = subprocess.check_output(["git", "-C", str(repo_dir), "rev-parse", "HEAD"], text=True).strip()
-    if head != expected_base:
-        print(f"WARNING: {repo_dir} HEAD {head} != expected {expected_base}", file=sys.stderr)
     run(["git", "-C", str(repo_dir), "apply", "--whitespace=nowarn", str(patch_file)])
 
 
@@ -244,12 +231,9 @@ def ensure_workspace_patched(kp6_dir: Path) -> None:
     patch_dir = KERNEL_DIR / "patches-soc-repo"
     soc = kp6_dir / "soc-repo"
     if not soc.exists():
-        raise FileNotFoundError(f"Missing {soc}; pass --sync-kp6 to fetch pinned AOSP + Qualcomm KP6 repositories.")
+        raise FileNotFoundError(f"Missing {soc}; pass --sync-kp6 to fetch AOSP + Qualcomm KP6 repositories.")
 
     if not (soc / "configs/pineapple_perf.bzl").is_file():
-        head = subprocess.check_output(["git", "-C", str(soc), "rev-parse", "HEAD"], text=True).strip()
-        if head != EXPECTED_SOC_BASE_COMMIT:
-            print(f"WARNING: soc-repo HEAD {head} != expected {EXPECTED_SOC_BASE_COMMIT}", file=sys.stderr)
         status = subprocess.check_output(["git", "-C", str(soc), "status", "--porcelain"], text=True).strip()
         if status:
             raise RuntimeError(f"soc-repo has unexpected partial modifications before patching:\n{status}")
@@ -271,21 +255,18 @@ def ensure_workspace_patched(kp6_dir: Path) -> None:
         kp6_dir / "build/kernel/kleaf/impl/ddk/makefiles.bzl",
         "-fno-split-machine-functions",
         patch_dir / "0002-kleaf-ddk-disable-global-stack-protector.patch",
-        "2bebe7c443d0e6d5d549fb2a2377dce980d1b15e",
     )
     _apply_patch_idempotent(
         kp6_dir / "build/bazel_common_rules",
         kp6_dir / "build/bazel_common_rules/dist/dist.bzl",
         "@rules_python//python:defs.bzl",
         patch_dir / "0003-bazel-common-rules-rules-python-py-binary.patch",
-        "17ed69d097b3ea08d86ee93d3c898f9b9cc304b4",
     )
     _apply_patch_idempotent(
         kp6_dir / "qcom/opensource/devicetree",
         kp6_dir / "qcom/opensource/devicetree/qcom/pineapple-pmic-overlay.dtsi",
         "pm8010m_temp_alarm",
         patch_dir / "0004-qcom-devicetree-pineapple-pmic-spmi-tz.patch",
-        "0e8fa33bcdcc121faa9b1160673031a1b586a5f3",
     )
 
 
@@ -337,10 +318,7 @@ def verify_common_clean(kp6_dir: Path) -> str:
     common_status = subprocess.check_output(["git", "-C", str(common_dir), "status", "--porcelain"], text=True).strip()
     if common_status:
         raise RuntimeError(f"FATAL: common/ MUST remain 100% unmodified GKI 2.0, found dirty files:\n{common_status}")
-    common_head = subprocess.check_output(["git", "-C", str(common_dir), "rev-parse", "HEAD"], text=True).strip()
-    if common_head != EXPECTED_COMMON_COMMIT:
-        print(f"NOTE: common/ HEAD is {common_head} (verified pin {EXPECTED_COMMON_COMMIT})", file=sys.stderr)
-    return common_head
+    return subprocess.check_output(["git", "-C", str(common_dir), "rev-parse", "HEAD"], text=True).strip()
 
 
 def bazel_common_and_override_flags(bazel_cache: Path) -> tuple[list[str], list[str]]:
@@ -592,8 +570,6 @@ def stage_and_verify(kp6_dir: Path, bazel_cache: Path, staged_dir: Path) -> int:
     img_bytes = (staged_dir / "Image").read_bytes()
     m = re.search(rb"Linux version ([^\s]+)", img_bytes)
     image_release = m.group(1).decode("utf-8") if m else "UNKNOWN"
-    if common_head == EXPECTED_COMMON_COMMIT and image_release != EXPECTED_RELEASE:
-        raise RuntimeError(f"Image release mismatch: got {image_release}, expected {EXPECTED_RELEASE}")
     if not image_release.startswith("6.18.") or "android17" not in image_release:
         raise RuntimeError(f"Unexpected Image release banner: {image_release}")
     expected_vermagic = f"{image_release} SMP preempt mod_unload modversions aarch64"
@@ -761,11 +737,11 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kp6-dir", type=Path, default=default_kp6, help="KP6 workspace root")
-    parser.add_argument("--rom-dir", type=Path, default=_default_rom_dir(), help="Optional ROM root to reuse clang-r596125 prebuilt")
+    parser.add_argument("--rom-dir", type=Path, default=_default_rom_dir(), help="Optional ROM root to reuse prebuilt clang tree")
     parser.add_argument("--bazel-cache", type=Path, default=None, help="Bazel output cache root")
     parser.add_argument("--staged-dir", type=Path, default=REPO_ROOT / "out-6.18/staged-modules", help="Staged output dir")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 8, help="Parallel Bazel/fetch jobs")
-    parser.add_argument("--sync-kp6", action="store_true", help="Fetch pinned AOSP common-android17-6.18 + Qualcomm KP6 repos before building")
+    parser.add_argument("--sync-kp6", action="store_true", help="Sync rolling AOSP common-android17-6.18 + Qualcomm KP6 repos before building")
     parser.add_argument("--wire-only", action="store_true", help="Only apply workspace patches and create symlinks")
     parser.add_argument("--stage-only", action="store_true", help="Skip Bazel build and restage/verify existing outputs")
     args = parser.parse_args()

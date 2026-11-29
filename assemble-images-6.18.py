@@ -23,7 +23,6 @@ import uuid
 KERNEL_DIR = Path(__file__).resolve().parent
 REPO_ROOT = KERNEL_DIR
 PROJECT_ROOT = REPO_ROOT.parent
-QEMU_IMAGE = "localhost/houji-qemu-test:latest"
 QEMU_INIT_SRC = KERNEL_DIR / "qemu/init_modtest.c"
 MODULE_MAP_PATH = KERNEL_DIR / "xiaomi-modules/MODULE_MAP.json"
 MODULE_SIG_MARKER = b"~Module signature appended~\n"
@@ -873,19 +872,19 @@ def run_qemu_kcfi_smoke_test(
     (initrd_root / "etc/modtest_order.txt").write_text("\n".join(order_lines) + "\n")
     shutil.copy2(QEMU_INIT_SRC, qwork / "init_modtest.c")
 
-    runner_script = r"""
+    runner_script = f"""
 set -euo pipefail
-aarch64-linux-gnu-gcc -O2 -static -Wall -Wextra /qwork/init_modtest.c -o /qwork/initrd_root/init
-chmod 0755 /qwork/initrd_root/init
-(cd /qwork/initrd_root && find . -print0 | LC_ALL=C sort -z | cpio --null -o -H newc --owner=0:0 2>/dev/null | gzip -1 > /qwork/initrd.cpio.gz)
-timeout 180 qemu-system-aarch64 \
-    -M virt -cpu max -smp 4 -m 2048 -nographic -no-reboot -nic none \
-    -kernel /qwork/boot_unpack/kernel \
-    -initrd /qwork/initrd.cpio.gz \
-    -append "console=ttyAMA0 earlycon=pl011,0x09000000 loglevel=7 panic=-1" \
-    > /qwork/qemu_serial.log 2>&1 || true
+aarch64-linux-gnu-gcc -O2 -static -Wall -Wextra "{qwork}/init_modtest.c" -o "{qwork}/initrd_root/init"
+chmod 0755 "{qwork}/initrd_root/init"
+(cd "{qwork}/initrd_root" && find . -print0 | LC_ALL=C sort -z | cpio --null -o -H newc --owner=0:0 2>/dev/null | gzip -1 > "{qwork}/initrd.cpio.gz")
+timeout 180 qemu-system-aarch64 \\
+    -M virt -cpu max,pauth-impdef=on -smp 4 -m 2048 -display none -no-reboot -nic none \\
+    -serial file:"{qwork}/qemu_serial.log" \\
+    -kernel "{qwork}/boot_unpack/kernel" \\
+    -initrd "{qwork}/initrd.cpio.gz" \\
+    -append "console=ttyAMA0 earlycon=pl011,0x09000000 loglevel=7 panic=-1" || true
 """
-    run(["podman", "run", "--rm", "--userns=keep-id", "-v", f"{qwork}:/qwork:Z", QEMU_IMAGE, "bash", "-lc", runner_script])
+    run(["bash", "-lc", runner_script])
 
     log_path = out_images_dir / "qemu_kcfi_smoke.log"
     shutil.copy2(qwork / "qemu_serial.log", log_path)
@@ -948,7 +947,7 @@ timeout 180 qemu-system-aarch64 \
     )
     return {
         "ok": ok,
-        "container_image": QEMU_IMAGE,
+        "qemu_binary": shutil.which("qemu-system-aarch64") or "qemu-system-aarch64",
         "log_file": log_path.name,
         "booted_expected_release": booted_banner,
         "completed_cleanly": done_marker,

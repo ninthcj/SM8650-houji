@@ -34,18 +34,17 @@ LOGICAL_IMAGES = (
 
 
 def find_tool(name: str, images_dir: Path) -> str:
+    hit = shutil.which(name)
+    if hit:
+        return hit
     exe = f"{name}.exe" if os.name == "nt" else name
     for rel in (
         images_dir / "platform-tools" / exe,
         SCRIPT_DIR / "platform-tools" / exe,
-        SCRIPT_DIR.parent / "yaap-houji/dist/platform-tools" / exe,
-        SCRIPT_DIR.parent.parent / "yaap-houji/dist/platform-tools" / exe,
-        SCRIPT_DIR.parent / "yaap-houji/preflight/platform-tools" / exe,
-        SCRIPT_DIR.parent.parent / "yaap-houji/preflight/platform-tools" / exe,
     ):
         if rel.is_file():
             return str(rel)
-    return shutil.which(name) or name
+    return name
 
 
 def serial_args(serial: str | None) -> list[str]:

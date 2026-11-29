@@ -12,7 +12,7 @@
 | **[`6.12`](../../tree/6.12)** | Pure **GKI 2.0 Linux `6.12.81`** (`android16-6.12`, **`0` patches to `kernel/common`**) | Full out-of-tree DDK sources (`322` purified `.ko` + `54` `system_dlkm`, single-pass `6.12` DT/DTBO, 5-gate + QEMU `kCFI`) | Verified stable |
 | **[`6.1`](../../tree/6.1)** | `android14-6.1` LTS (`6.1.182`, single DRM CWB revert) | Prebuilt `OS3.0.307.0` stock vendor DLKM (`654` `.ko`, `73` Ring-0 modules blocklisted) | Maintained LTS |
 
-> **Note:** Personal engineering repository shared **as-is** (rootless host builds via Podman, FOSS-first). **Never relock your bootloader** when running custom-signed builds on Xiaomi hardware.
+> **Note:** Personal engineering repository shared **as-is** (native rolling Arch host builds, FOSS-first). **Never relock your bootloader** when running custom-signed builds on Xiaomi hardware.
 
 ## Highlights (`6.18` Pure GKI 2.0 Branch)
 
@@ -68,7 +68,6 @@ python3 -B ./devicetree-houji/audit_dt.py --rom-dir ../yaap-houji/yaap --kp6-dir
 ### 2. Assemble 6.18 kernel/DLKM images for ANY Android 17 ROM & run all 6 gates
 
 ```bash
-podman build -t localhost/houji-qemu-test:latest -f qemu/Containerfile qemu
 python3 -B ./assemble-images-6.18.py \
   --mode staged \
   --rom-dir ../yaap-houji/yaap \
