@@ -107,9 +107,13 @@
 
 ---
 
-## 五、`6.18` 旗舰特性对标台账（非硬件限制项 100% 满血对齐）
+## 五、跨大版本强制红线：新代旗舰非硬件限制特性 100% 满血对齐
 
-迁移新一代旗舰内核时，不能止步于“能开机”，必须对照同代高通旗舰基线（如 `6.18` `canoe_perf.bzl` / `canoe.dtsi`）与 Google Android 新特性逐项核查**运行时真实生效状态**：
+**硬性准则**：今后每一次升级新代际 GKI LTS 内核或高通基线，绝不止步于“能开机、硬件不坏”，出库前必须强制执行**「同代最新旗舰全量差集清盘」**——将新基线最高阶旗舰平台（如 `canoe_perf.bzl` / `sun_perf.bzl` 及后续新一代旗舰 `.bzl` + `.dtsi`）与 Google 新版 `gki_defconfig` 新增特性逐项与 `pineapple` 做集合差集：
+1. **默认应开尽开**：凡不依赖新代际专属物理硅片寄存器/IP、且未被零售版 XBL/TZ/EL2 `hyp.mbn` 签名固件锁死的正向性能、内存、安全与调度特性（排除纯研发台架调压、追踪日志与降级桩），**一律打通全链路（Kconfig + DT 属性 + Vendor Hook + 用户态开关 + SELinux）并刷机实测运行时计数大于零**，严禁留着旧代际默认关闭状态或只开无效空壳开关。
+2. **排除项必须见源码/硬件铁证**：任何未开启的新旗舰项，必须逐条核实驱动 `of_device_id` / 寄存器硬件依赖或固件限制并记入下表备查，严禁凭猜测放弃。
+
+### `6.18` 已完成清盘对标台账
 
 | 旗舰特性 | 曾缺失/失效的真实原因 | 根治方案与跨代守恒点 |
 | :--- | :--- | :--- |
@@ -118,4 +122,5 @@
 | **SMMU 64KB Contiguous PTE (`CONFIG_IOMMU_IO_PGTABLE_CONTIG_HINT=y`)** | `6.12` 时代 `pineapple_perf.bzl` 未开启，导致 SMMU Stage-1 从不设置 `ARM_LPAE_PTE_CONT` | 在 `pineapple_perf.bzl` 启用，使相机/GPU/显示连续 64KB 映射自动合并为单条 SMMU TLB 项。 |
 | **Best-Fit CMA (`CONFIG_CMA_BEST_FIT=y`) + `bootargs` 对齐** | 1) Kconfig 未开且 DT `/reserved-memory` 缺 `cma-best-fit;`；2) 高通上游 `mem-hooks.c` 存在 exact-fit 分支 `bitmap_no = &start_bit;` 未解引用指针 Bug 与 `of_node_put` 泄漏 | 修复 `mem-hooks.c` `*bitmap_no = start_bit;` 与节点释放，开启 `CONFIG_CMA_BEST_FIT=y`，在 `pineapple.dtsi` 可复用共享 CMA 池标注 `cma-best-fit;` 并对齐 `slub_debug=- restrict_cma_redirect=false`。 |
 | **ARM64 64KB Contiguous-PTE `mTHP`** | 小米 `6.1` 遗留 `vendor/bin/init.kernel.post_boot.sh` 强写 `never` 锁死 `hugepages-64kB/enabled` | 在 ROM 侧 `init.xiaomi.rc` `on property:vendor.post_boot.parsed=1` 覆写 `hugepages-64kB/enabled = always`、`defrag = never` 并补齐 `vendor_init` `sysfs_transparent_hugepage` SELinux 权限。 |
-| **Gunyah AVF 动态虚拟机 *(唯一硬件/固件锁死项)*** | 小米 14 零售版 HyperOS 3 底包 `/vendor/vm-system` 为空且 EL2 `hyp.mbn` 仅放行签名受信静态 VM | 属商业签名 EL2 固件锁死边界（`ro.boot.hypervisor.protected_vm.supported=0`），保持不打包死 VM 模块，防止无用常驻内存占用。 |
+| **Gunyah AVF 动态虚拟机 *(硬件/固件锁死排除)*** | 小米 14 零售版 HyperOS 3 底包 `/vendor/vm-system` 为空且 EL2 `hyp.mbn` 仅放行签名受信静态 VM | 属商业签名 EL2 固件锁死边界（`ro.boot.hypervisor.protected_vm.supported=0`），保持不打包死 VM 模块，防止无用常驻内存占用。 |
+| **PCE 硬件页压缩 / MMIO MPAM MSC / ARMv9 全盘 MTE *(物理硅片/XBL 排除)*** | `QTI_PAGE_COMPRESSION_ENGINE`、`QTI_MPAM_MSC*`、`QCOM_LLCC_HEURISTICS`、`QCOM_FDCVS` 为骁龙 8 Elite+ 新增硬件外设（SM8650 采用已开启的 SCMI MPAM + `c1dcvs_scmi_v2`）；出厂 XBL/TZ 未划分 MTE Tag Storage | 确认无对应物理硬件节点/固件预留内存后排除；其余 GKI `6.18` 主线能力（`MGLRU 0x0003`、`Per-VMA Lock`、`WrapFD`、`EROFS HIPRI kthread`、`F2FS 压缩`、`BPF JIT`）均已核实在线生效。 |
