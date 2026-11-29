@@ -33,6 +33,7 @@
 ## Repository Layout
 
 - `patches-soc-repo/` — Orthogonal `soc-repo` (`kernel.lnx.6.12.r69-rel` -> `6.18`) diff and `pineapple` Kleaf platform files.
+- `docs/GKI_LTS_MIGRATION_GUIDE.md` — `6.1 -> 6.12 -> 6.18` root-cause postmortem, SM8650 module-purification boundaries, and the mandatory `6.18 -> Next GKI LTS` pre-flight `git diff` checklist.
 - `devicetree-houji/` — 6.18 `pineapple` + `houji` `.dts`/`.dtsi` sources, `build_dt.py`, and `audit_dt.py`.
 - `techpacks-mm/src/` — Full multimedia & DSP out-of-tree DDK techpack sources.
 - `techpacks-conn/src/` — Full connectivity, audio, IPA/RMNet, WLAN, and security out-of-tree DDK techpack sources.
