@@ -5876,15 +5876,13 @@ static int ipa3_assign_policy(struct ipa_sys_connect_params *in,
 	unsigned long aggr_byte_limit;
 
 	if ((in->client == IPA_CLIENT_APPS_CMD_PROD) ||
-	   ((ipa3_ctx->ipa_hw_type < IPA_HW_v5_5) &&
-	    (in->client == IPA_CLIENT_APPS_WAN_LOW_LAT_PROD ))){
+	    (in->client == IPA_CLIENT_APPS_WAN_LOW_LAT_PROD)) {
 		sys->policy = IPA_POLICY_INTR_MODE;
 		sys->use_comm_evt_ring = false;
 		return 0;
 	}
 
 	if (in->client == IPA_CLIENT_APPS_WAN_PROD ||
-		 in->client == IPA_CLIENT_APPS_WAN_LOW_LAT_PROD ||
 		in->client == IPA_CLIENT_APPS_WAN_LOW_LAT_DATA_PROD) {
 		sys->policy = IPA_POLICY_INTR_MODE;
 		if (ipa3_ctx->ipa_hw_type >= IPA_HW_v5_0)

@@ -359,6 +359,46 @@ def verify_kmi_and_vermagic(
     }
 
 
+def verify_sm8650_ipa_hw_tables(ipam_ko: Path) -> dict:
+    """Verify SM8650 pineapple 20KB IPA 5.5 SRAM partition (uc_ofst=0x1000, end_ofst=0x4fe8)
+    and IPA_CLIENT_APPS_WAN_LOW_LAT_PROD (client 104, EP 4) DMA_ONLY seq_type in ipam.ko.
+    """
+    data = ipam_ko.read_bytes()
+    by_idx, by_name = parse_elf64(data)
+    if ".symtab" not in by_name or ".strtab" not in by_name:
+        raise RuntimeError(f"Unstripped symtab missing in {ipam_ko} prior to staging")
+    _, sym_off, sym_sz, entsz = by_name[".symtab"]
+    _, str_off, str_sz, _ = by_name[".strtab"]
+    strtab = data[str_off : str_off + str_sz]
+    found: dict[str, bytes] = {}
+    for pos in range(sym_off, sym_off + sym_sz, entsz):
+        st_name, _, _, st_shndx, st_value, st_size = struct.unpack_from("<IBBHQQ", data, pos)
+        end = strtab.index(b"\x00", st_name)
+        name = strtab[st_name:end].decode("utf-8", "ignore")
+        if name in ("ipa_5_5_mem_part", "ipa3_ep_mapping") and st_shndx < len(by_idx) and st_size > 0:
+            _, sec_off, _, _ = by_idx[st_shndx]
+            found[name] = data[sec_off + st_value : sec_off + st_value + st_size]
+    if "ipa_5_5_mem_part" not in found or "ipa3_ep_mapping" not in found:
+        raise RuntimeError(f"Missing ipa_5_5_mem_part or ipa3_ep_mapping symbols in {ipam_ko}")
+    mp = struct.unpack("<94I", found["ipa_5_5_mem_part"])
+    ofst_start, end_ofst, uc_desc_sz, uc_ofst = mp[0], mp[61], mp[71], mp[82]
+    ep_blob = found["ipa3_ep_mapping"]
+    row_sz = 7384
+    ipa_5_5_idx = 23 if len(ep_blob) == 25 * row_sz else 22
+    low_lat_prod = struct.unpack_from("<13I", ep_blob, ipa_5_5_idx * row_sz + 104 * 52)
+    seq_type, ep_num = low_lat_prod[3], low_lat_prod[5]
+    ok = (ofst_start == 0x1280 and uc_desc_sz == 0x1000 and uc_ofst == 0x1000 and end_ofst == 0x4FE8 and ep_num == 4 and seq_type == 0)
+    return {
+        "ok": ok,
+        "ofst_start": hex(ofst_start),
+        "uc_descriptor_ram_size": hex(uc_desc_sz),
+        "uc_ofst": hex(uc_ofst),
+        "end_ofst": hex(end_ofst),
+        "low_lat_prod_ep": ep_num,
+        "low_lat_prod_seq_type": seq_type,
+    }
+
+
 def build_sys_rel_path_map(sys_root: Path, release: str, staged_dir: Path, kp6_dist_dir: Path) -> dict[str, Path]:
     rel_map: dict[str, Path] = {}
     for base in (sys_root / "lib/modules" / release, sys_root / release, sys_root):
@@ -608,7 +648,7 @@ def build_erofs_and_hashtree(
         raise RuntimeError(f"SELinux context verification failed on {out_img}")
 
     return {
-        "path": str(out_img),
+        "file": out_img.name,
         "erofs_bytes": erofs_size,
         "final_bytes": out_img.stat().st_size,
         "sha256": sha256_file(out_img),
@@ -1078,6 +1118,9 @@ def main() -> int:
         raise RuntimeError(f"KMI/vermagic/ABI verification failed: {json.dumps(kmi_report, indent=2)}")
 
     all_pool_metas = {m["filename"]: m for m in vendor_metas_active}
+    ipa_hw_report = verify_sm8650_ipa_hw_tables(all_pool_metas["ipam.ko"]["path"])
+    if not ipa_hw_report["ok"]:
+        raise RuntimeError(f"SM8650 IPA 5.5 SRAM/endpoint table verification failed: {json.dumps(ipa_hw_report, indent=2)}")
     sys_meta_by_name = {m["filename"]: m for m in sys_metas}
     combined_pool = {**sys_meta_by_name, **all_pool_metas}
     norm_to_pool_fn = {norm_mod(fn): fn for fn in combined_pool}
@@ -1471,25 +1514,33 @@ def main() -> int:
             "config_cfi_strict": cfi_strict,
         },
         "images": {
-            "boot.img": {"path": str(boot_out), "original_bytes": boot_orig_size, "final_bytes": boot_out.stat().st_size, "sha256": sha256_file(boot_out)},
-            "dtbo.img": {"path": str(dtbo_out), "original_bytes": dtbo_orig_size, "final_bytes": dtbo_out.stat().st_size, "sha256": sha256_file(dtbo_out)},
+            "boot.img": {"file": boot_out.name, "original_bytes": boot_orig_size, "final_bytes": boot_out.stat().st_size, "sha256": sha256_file(boot_out)},
+            "dtbo.img": {"file": dtbo_out.name, "original_bytes": dtbo_orig_size, "final_bytes": dtbo_out.stat().st_size, "sha256": sha256_file(dtbo_out)},
             "vendor_boot.img": {
-                "path": str(vendor_boot_out), "original_bytes": vendor_boot_orig_size, "final_bytes": vendor_boot_out.stat().st_size,
+                "file": vendor_boot_out.name, "original_bytes": vendor_boot_orig_size, "final_bytes": vendor_boot_out.stat().st_size,
                 "sha256": sha256_file(vendor_boot_out), "vendor_cmdline": vendor_cmdline,
                 "ramdisk_modules_count": len(vendor_ramdisk_set), "stage1_modules_load_count": len(stage1_load_order),
                 "recovery_modules_load_count": len(recovery_load_order),
             },
-            "recovery.img": {"path": str(recovery_out), "original_bytes": recovery_orig_size, "final_bytes": recovery_out.stat().st_size, "sha256": sha256_file(recovery_out), "cpio_rewrite_stats": rec_cpio_stats},
+            "recovery.img": {"file": recovery_out.name, "original_bytes": recovery_orig_size, "final_bytes": recovery_out.stat().st_size, "sha256": sha256_file(recovery_out), "cpio_rewrite_stats": rec_cpio_stats},
             "system_dlkm.img": {**sys_dlkm_info, "modules_kept_count": len(sys_pruned_rel_map), "modules_boot_load_count": len(sys_load_rels), "modules_hotplug_only": sys_hotplug_only, "modules_pruned_count": len(pruned_sys_names)},
             "vendor_dlkm.img": {**vendor_dlkm_info, "modules_count": len(vdlkm_set), "modules_load_count": len(vdlkm_load_order), "pruned_dead_bloat_skipped": sorted(vendor_pruned_skipped), "pruned_stub_panic_modules": sorted(stub_panic_pruned)},
-            "vbmeta_system.img": {"path": str(vbmeta_sys_out), "final_bytes": vbmeta_sys_out.stat().st_size, "sha256": sha256_file(vbmeta_sys_out)},
-            "vbmeta.img": {"path": str(vbmeta_out), "final_bytes": vbmeta_out.stat().st_size, "sha256": sha256_file(vbmeta_out), "avb_public_key_sha1": pub_sha1},
+            "vbmeta_system.img": {"file": vbmeta_sys_out.name, "final_bytes": vbmeta_sys_out.stat().st_size, "sha256": sha256_file(vbmeta_sys_out), "flags": 0},
+            "vbmeta.img": {"file": vbmeta_out.name, "final_bytes": vbmeta_out.stat().st_size, "sha256": sha256_file(vbmeta_out), "flags": 3, "avb_public_key_sha1": pub_sha1},
         },
         "gates": {
-            "avb_chain_verification": {"ok": True, "avb_public_key_sha1": pub_sha1, "vbmeta_verify_summary": [ln for ln in avb_vbmeta_out.splitlines() if "Successfully verified" in ln], "vbmeta_system_verify_summary": [ln for ln in avb_vbmeta_sys_out.splitlines() if "Successfully verified" in ln]},
+            "avb_chain_verification": {
+                "ok": True,
+                "avb_public_key_sha1": pub_sha1,
+                "vbmeta_flags": 3,
+                "vbmeta_system_flags": 0,
+                "vbmeta_verify_summary": [ln.replace(str(avb_verify_dir) + "/", "") for ln in avb_vbmeta_out.splitlines() if "Successfully verified" in ln],
+                "vbmeta_system_verify_summary": [ln.replace(str(avb_verify_dir) + "/", "") for ln in avb_vbmeta_sys_out.splitlines() if "Successfully verified" in ln],
+            },
             "vintf_compatibility": {"ok": vintf_ok, "returncode": vintf_proc.returncode, "result": vintf_proc.stdout.strip().splitlines()[-1] if vintf_proc.stdout.strip() else ""},
             "stage1_ramdisk_closure": {"ok": not vram_unresolved, "unresolved_count": len(vram_unresolved), "vendor_ramdisk_total_ko": len(vendor_ramdisk_set), "stage1_load_count": len(stage1_load_order), "recovery_load_count": len(recovery_load_order)},
             "kmi_and_vermagic": kmi_report,
+            "sm8650_ipa_hw_tables": ipa_hw_report,
             "qemu_arm64_kcfi_smoke": qemu_report,
         },
     }
