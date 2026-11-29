@@ -132,20 +132,13 @@ KLEAF_WORKSPACE_LINKS = [
 ]
 
 EXCLUDED_VENDOR_MODULES = {
-    "tmecom-intf_dlkm.ko": "Replaced by real soc-repo tmecom-intf.ko.",
-    "tornado_mod.ko": "Non-production securemsm test module.",
-    "hdcp2p2_test.ko": "Non-production securemsm unit test driver.",
-    "seccam_test_driver.ko": "Non-production securemsm unit test driver.",
-    "si_core_test.ko": "Non-production securemsm unit test driver.",
     "crm-v2.ko": "Superseded on SM8650 by crm.ko.",
     "hwkm.ko": "Legacy HWKM v1 driver (monaco only).",
     "video.ko": "Duplicate vidc build artifact; houji uses msm_video.ko.",
-    "qseecom_dlkm.ko": "Conflicts with qcom-scm + qseecom_proxy.ko + smcinvoke_dlkm.ko.",
     "qcom_dynamic_ramoops.ko": "Replaced by static ramoops node with built-in CONFIG_PSTORE_RAM=y.",
-    "qcom-dload-mode.ko": "Superseded on houji by mi_md_kmsg.ko.",
+    "qcom-dload-mode.ko": "Download-mode crash dumper disabled on purified build.",
     "clk-dummy.ko": "Dummy clock for disabled debugcc-pineapple.",
     "ipclite_test.ko": "Non-production synx-kernel test module.",
-    "radio-i2c-rtc6226-qca.ko": "External FM radio tuner IC absent on houji.",
 }
 
 FORBIDDEN_PURIFIED_MODULES = frozenset({
@@ -163,16 +156,19 @@ FORBIDDEN_PURIFIED_MODULES = frozenset({
     "msm_show_epoch.ko", "msm_show_resume_irq.ko", "llcc_perfmon.ko",
     "qcom_logbuf_boot_log.ko", "qcom_logbuf_vendor_hooks.ko", "f_fs_ipc_log.ko",
     "phy-qcom-ufs-qrbtc-sdm845.ko",
+    "qcom_ipc_logging.ko", "iommu-logger.ko", "minidump.ko", "qcom_va_minidump.ko",
+    "memory_dump_v2.ko", "dcc_v2.ko", "usb_f_qdss.ko", "dmesg_dumper.ko",
+    "dump_display.ko", "core_hang_detect.ko", "adsp_sleepmon.ko", "cpucp_log.ko",
+    "tz_log_dlkm.ko", "charger-ulog-glink.ko", "pmic-pon-log.ko",
+    "sysmon_subsystem_stats.ko", "mi_md_kmsg.ko",
+    "wcd9378_dlkm.ko", "wcd9378_slave_dlkm.ko", "wcd937x_dlkm.ko", "wcd937x_slave_dlkm.ko",
+    "wcd938x_dlkm.ko", "wcd938x_slave_dlkm.ko", "hdmi_dlkm.ko",
+    "bt_fm_slim.ko", "slim-qcom-ngd-ctrl.ko", "slimbus.ko",
+    "icnss2.ko", "phy-qcom-emu.ko", "phy-generic.ko", "pinctrl-spmi-mpp.ko",
+    "gh_tlmm_vm_mem_access.ko",
 })
 
 EXCLUDED_BAZEL_TARGETS = frozenset({
-    "//vendor/qcom/opensource/bt-kernel:pineapple_perf_radio-i2c-rtc6226-qca",
-    "//vendor/qcom/opensource/securemsm-kernel:pineapple_perf_tmecom-intf_dlkm",
-    "//vendor/qcom/opensource/securemsm-kernel:pineapple_perf_tornado_mod",
-    "//vendor/qcom/opensource/securemsm-kernel:pineapple_perf_hdcp2p2_test",
-    "//vendor/qcom/opensource/securemsm-kernel:pineapple_perf_seccam_test_driver",
-    "//vendor/qcom/opensource/securemsm-kernel:pineapple_perf_si_core_test",
-    "//vendor/qcom/opensource/securemsm-kernel:pineapple_perf_qseecom_dlkm",
     "//vendor/qcom/opensource/synx-kernel:pineapple_perf_ipclite_test_synx",
     "//vendor/qcom/opensource/video-driver:pineapple_perf_video",
     "//vendor/qcom/opensource/wlan/qcacld-3.0:pineapple_perf_qca_cld_peach",
@@ -256,7 +252,10 @@ def ensure_workspace_patched(kp6_dir: Path) -> None:
     if not soc.exists():
         raise FileNotFoundError(f"Missing {soc}; pass --sync-kp6 to fetch pinned AOSP + Qualcomm KP6 repositories.")
 
-    if not ((soc / "configs/pineapple_perf.bzl").is_file() and (soc / "drivers/mfd/qcom_pm8008_fix.diff").is_file()):
+    if not (
+        (soc / "configs/pineapple_perf.bzl").is_file()
+        and '"CONFIG_IPC_LOGGING": "n"' in (soc / "configs/pineapple_perf.bzl").read_text(errors="replace")
+    ):
         head = subprocess.check_output(["git", "-C", str(soc), "rev-parse", "HEAD"], text=True).strip()
         if head != EXPECTED_SOC_BASE_COMMIT:
             print(f"WARNING: soc-repo HEAD {head} != expected {EXPECTED_SOC_BASE_COMMIT}", file=sys.stderr)
@@ -376,7 +375,7 @@ def locate_bazel_bin(kp6_dir: Path, bazel_cache: Path) -> Path:
     raise FileNotFoundError(f"Could not locate bazel-out/k8-fastbuild/bin under {kp6_dir} or {bazel_cache}")
 
 
-def build_kleaf(kp6_dir: Path, bazel_cache: Path, jobs: int) -> None:
+def query_active_ext_targets(kp6_dir: Path, bazel_cache: Path) -> list[str]:
     common_flags, override_flags = bazel_common_and_override_flags(bazel_cache)
     q_res = run(
         [
@@ -389,11 +388,38 @@ def build_kleaf(kp6_dir: Path, bazel_cache: Path, jobs: int) -> None:
         cwd=kp6_dir,
         capture=True,
     )
-    ext_targets = sorted(
+    return sorted(
         line.strip()
         for line in q_res.stdout.splitlines()
         if line.strip().startswith("//") and line.strip() not in EXCLUDED_BAZEL_TARGETS
     )
+
+
+def query_ext_target_ko_files(kp6_dir: Path, bazel_cache: Path, ext_targets: list[str]) -> set[str]:
+    common_flags, override_flags = bazel_common_and_override_flags(bazel_cache)
+    expr = " + ".join(ext_targets)
+    cq_res = run(
+        [
+            str(kp6_dir / "tools/bazel"),
+            *common_flags,
+            "cquery",
+            "--output=files",
+            *override_flags,
+            expr,
+        ],
+        cwd=kp6_dir,
+        capture=True,
+    )
+    return {
+        os.path.basename(line.strip())
+        for line in cq_res.stdout.splitlines()
+        if line.strip().endswith(".ko")
+    }
+
+
+def build_kleaf(kp6_dir: Path, bazel_cache: Path, jobs: int) -> None:
+    common_flags, override_flags = bazel_common_and_override_flags(bazel_cache)
+    ext_targets = query_active_ext_targets(kp6_dir, bazel_cache)
     all_targets = [
         "//common:kernel_aarch64",
         "//common:kernel_aarch64_images",
@@ -589,6 +615,7 @@ def stage_and_verify(kp6_dir: Path, bazel_cache: Path, staged_dir: Path) -> int:
 
     active_soc_list_path = bin_dir / "soc-repo/modules.list.vendor_dlkm.pineapple_perf"
     active_soc_kos = {ln.strip() for ln in active_soc_list_path.read_text().splitlines() if ln.strip()}
+    active_ext_kos = query_ext_target_ko_files(kp6_dir, bazel_cache, query_active_ext_targets(kp6_dir, bazel_cache))
     sys_dlkm_set = set(sys_dlkm_kos)
 
     sources = [
@@ -608,6 +635,8 @@ def stage_and_verify(kp6_dir: Path, bazel_cache: Path, staged_dir: Path) -> int:
                 if not fn.endswith(".ko") or fn in EXCLUDED_VENDOR_MODULES or fn in sys_dlkm_set:
                     continue
                 if group == "soc-repo" and fn not in active_soc_kos:
+                    continue
+                if group in ("techpacks", "xiaomi-modules") and fn not in active_ext_kos:
                     continue
                 abs_p = Path(dirpath) / fn
                 if abs_p.is_file():

@@ -13,12 +13,12 @@
   - Linux `6.13..6.18` driver API migrations (`MODULE_IMPORT_NS("...")`, `platform_driver.remove`, `hrtimer_setup`, `timer_delete_sync`, `timer_container_of`, `sched-walt` `6.18` vendor hooks & `scx_enabled`).
   - Strict DMA SMMU IOTLB invalidation fix in `drivers/iommu/qcom-io-pgtable-arm.c` (`qcom_arm_lpae_unmap_pages` populates `iotlb_gather` via `iommu_iotlb_gather_add_range` for `6.18` `iommu_iotlb_sync()`).
   - Build-time `genrule` patching of `qcom-pm8008` in `BUILD.bazel` so `kp6/common` stays at `0` modifications.
-  - SM8650 `pineapple` Kleaf platform enablement, purified `modules.list.msm.pineapple`, and zero-overhead header stubs (`icc-debug.h`, `debug_symbol.h` without `kallsyms_lookup_name`).
+  - SM8650 `pineapple` Kleaf platform enablement (`pinctrl-spmi-mpp` legacy PM8x MPP driver removed), purified `modules.list.msm.pineapple`, and zero-overhead `#else static inline` header stubs (`icc-debug.h`, `debug_symbol.h` without `kallsyms_lookup_name`, `include/soc/qcom/minidump.h`).
 - `0002-kleaf-ddk-disable-global-stack-protector.patch`: Appends `-fno-stack-protector` to Kleaf `ddk_module` copts in `build/kernel` so out-of-tree modules do not emit unexported `__stack_chk_guard` references against ARM64 `sp_el0` GKI `vmlinux`.
 - `0003-bazel-common-rules-rules-python-py-binary.patch`: Updates `copy_to_dist_dir` in `build/bazel_common_rules` to load `py_binary` from `@rules_python//python:defs.bzl` for Bazel 8 compatibility.
 - `0004-qcom-devicetree-pineapple-pmic-spmi-tz.patch`: Updates `qcom/pineapple-pmic-overlay.dtsi` in `qcom/opensource/devicetree` for Linux `6.18` `&spmi_bus` / `&thermal_zones` DTB compilation in `//soc-repo:pineapple_perf_dist`.
 - `untracked/`: Added `pineapple` / Xiaomi support files in `soc-repo`:
-  - `configs/pineapple_perf.bzl` (37 debug/trace/test/unused-PHY Kconfigs disabled = `"n"`), `configs/pineapple_consolidate.bzl`, `no_autofdo_defconfig`
+  - `configs/pineapple_perf.bzl` (60+ debug/trace/minidump/telemetry/foreign-bus Kconfigs disabled = `"n"`), `configs/pineapple_consolidate.bzl`, `no_autofdo_defconfig`
   - `kleaf-scripts/targets/pineapple.bzl`
   - `drivers/mfd/qcom_pm8008_fix.diff`, `drivers/regulator/qcom_pm8008_regulator_fix.diff`
   - `drivers/soc/qcom/gh_cpusys_vm_mem_access.c`

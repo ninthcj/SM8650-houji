@@ -236,9 +236,6 @@ audio_modules.register(
             ":%b_wsa883x_dlkm",
             ":%b_wsa884x_dlkm",
             ":%b_snd_event_dlkm",
-            ":%b_wcd9378_dlkm",
-            ":%b_wcd938x_dlkm",
-            ":%b_wcd937x_dlkm",
 	],
     conditional_deps = {
         "CONFIG_SND_SOC_ROULEUR": [

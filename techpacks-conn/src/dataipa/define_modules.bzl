@@ -51,8 +51,6 @@ def define_modules(target, variant):
     gsim_deps += select({
         "//build/qcom_build_extensions:qtisocrepo_true": [
             "//soc-repo:all_headers",
-            "//soc-repo:{}/kernel/trace/qcom_ipc_logging".format(kernel_build_variant),
-            "//soc-repo:{}/drivers/soc/qcom/qcom_va_minidump".format(kernel_build_variant),
         ],
         "//build/qcom_build_extensions:qtisocrepo_false": ["//msm-kernel:all_headers"],
     })
@@ -70,7 +68,6 @@ def define_modules(target, variant):
         "//build/qcom_build_extensions:qtisocrepo_true": [
             "//soc-repo:all_headers",
             "//soc-repo:{}/drivers/soc/qcom/mdt_loader".format(kernel_build_variant),
-            "//soc-repo:{}/kernel/trace/qcom_ipc_logging".format(kernel_build_variant),
             "//soc-repo:{}/drivers/firmware/qcom/qcom-scm".format(kernel_build_variant),
             "//soc-repo:{}/drivers/iommu/qcom_iommu_util".format(kernel_build_variant),
             "//soc-repo:{}/drivers/soc/qcom/smem".format(kernel_build_variant),
@@ -79,7 +76,6 @@ def define_modules(target, variant):
             "//soc-repo:{}/drivers/soc/qcom/qmi_helpers".format(kernel_build_variant),
             "//soc-repo:{}/drivers/remoteproc/rproc_qcom_common".format(kernel_build_variant),
             "//soc-repo:{}/drivers/usb/gadget/function/usb_f_gsi".format(kernel_build_variant),
-            "//soc-repo:{}/drivers/soc/qcom/qcom_va_minidump".format(kernel_build_variant),
         ],
         "//build/qcom_build_extensions:qtisocrepo_false": [
             "//msm-kernel:all_headers",
@@ -99,7 +95,6 @@ def define_modules(target, variant):
         "//build/qcom_build_extensions:qtisocrepo_true": [
             "//soc-repo:all_headers",
             "//soc-repo:{}/drivers/soc/qcom/mdt_loader".format(kernel_build_variant),
-            "//soc-repo:{}/kernel/trace/qcom_ipc_logging".format(kernel_build_variant),
         ],
         "//build/qcom_build_extensions:qtisocrepo_false": [
             "//msm-kernel:all_headers",

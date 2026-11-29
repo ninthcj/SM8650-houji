@@ -5,17 +5,11 @@ def define_pineapple():
         target = "pineapple",
         modules = [
             "btpower",
-            "bt_fm_slim",
             "btfmcodec",
-            "radio-i2c-rtc6226-qca",
         ],
         config_options = [
             "CONFIG_MSM_BT_POWER",
-            "CONFIG_BTFM_SLIM",
             "CONFIG_BTFM_CODEC",
-            "CONFIG_I2C_RTC6226_QCA",
-            "CONFIG_FMD_ENABLE",
-            #"CONFIG_BT_HW_SECURE_DISABLE",
         ]
     )
 

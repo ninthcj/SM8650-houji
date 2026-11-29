@@ -2566,13 +2566,6 @@ def _define_module_for_target_variant_chipset(target, variant, chipset):
             ],
             "//build/qcom_build_extensions:qtisocrepo_false": ["//msm-kernel:all_headers"],
         })
-
-        deps += select({
-            "//build/qcom_build_extensions:qtisocrepo_true": [
-                "//soc-repo:{}/drivers/soc/qcom/qcom_va_minidump".format(tv),
-            ],
-            "//build/qcom_build_extensions:qtisocrepo_false": [],
-        })
     else:
         deps = [ "//msm-kernel:all_headers_arm", ]
 

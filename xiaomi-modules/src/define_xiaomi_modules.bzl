@@ -31,17 +31,7 @@ def define_xiaomi_bsp_modules(target = "pineapple", variant = "gki"):
         visibility = ["//visibility:public"],
     )
 
-    # 3. dump_display.ko
-    ddk_module(
-        name = "{}_dump_display".format(tv),
-        out = "dump_display.ko",
-        srcs = ["dump_display/dump_display.c"],
-        deps = soc_headers,
-        kernel_build = kernel_build,
-        visibility = ["//visibility:public"],
-    )
-
-    # 4. xiaomi_wifi_gpio.ko
+    # 3. xiaomi_wifi_gpio.ko
     ddk_module(
         name = "{}_xiaomi_wifi_gpio".format(tv),
         out = "xiaomi_wifi_gpio.ko",
@@ -111,13 +101,11 @@ def define_xiaomi_bsp_modules(target = "pineapple", variant = "gki"):
             "nfc/nxp-nci/include/uapi/linux/nfc",
         ],
         copts = [
-            "-DCONFIG_IPC_LOGGING=1",
             "-include",
             "config/gki_nfc_conf.h",
         ],
         deps = soc_headers + [
             "//soc-repo:{}/drivers/pinctrl/qcom/pinctrl-msm".format(tv),
-            "//soc-repo:{}/kernel/trace/qcom_ipc_logging".format(tv),
         ],
         kernel_build = kernel_build,
         visibility = ["//visibility:public"],
@@ -166,9 +154,6 @@ def define_xiaomi_bsp_modules(target = "pineapple", variant = "gki"):
             "touch/synaptics_tcm2/syna_tcm2_platform_spi.c",
             "touch/synaptics_tcm2/syna_tcm2_runtime.h",
             "touch/synaptics_tcm2/syna_tcm2_sysfs.c",
-            "touch/synaptics_tcm2/syna_tcm2_testing.c",
-            "touch/synaptics_tcm2/syna_tcm2_testing.h",
-            "touch/synaptics_tcm2/syna_tcm2_testing_limits.h",
             "touch/synaptics_tcm2/syna_xiaomi_driver.c",
             "touch/synaptics_tcm2/syna_xiaomi_driver.h",
             "touch/synaptics_tcm2/tcm/synaptics_touchcom_core_dev.h",
@@ -194,7 +179,6 @@ def define_xiaomi_bsp_modules(target = "pineapple", variant = "gki"):
         copts = [
             "-DCONFIG_TOUCHSCREEN_SYNA_TCM2_REFLASH",
             "-DCONFIG_TOUCHSCREEN_SYNA_TCM2_SYSFS",
-            "-DCONFIG_TOUCHSCREEN_SYNA_TCM2_TESTING",
             "-DTOUCH_FOD_SUPPORT",
             "-DTOUCH_THP_SUPPORT",
             "-DTOUCH_KNOCK_SUPPORT",
@@ -256,32 +240,12 @@ def define_xiaomi_bsp_modules(target = "pineapple", variant = "gki"):
         visibility = ["//visibility:public"],
     )
 
-    # 12. mi_md_kmsg.ko (Xiaomi BlackBox md_kmsg minidump kmsg mirror + Gunyah RM + MINIDUMP 0x20 mode)
-    ddk_module(
-        name = "{}_mi_md_kmsg".format(tv),
-        out = "mi_md_kmsg.ko",
-        srcs = ["md_kmsg/mi_md_kmsg.c"],
-        copts = [
-            "-DCONFIG_GH_RM_DRV=1",
-        ],
-        deps = soc_headers + [
-            "//soc-repo:{}/drivers/soc/qcom/smem".format(tv),
-            "//soc-repo:{}/drivers/soc/qcom/minidump".format(tv),
-            "//soc-repo:{}/drivers/soc/qcom/qcom_wdt_core".format(tv),
-            "//soc-repo:{}/drivers/firmware/qcom/qcom-scm".format(tv),
-            "//soc-repo:{}/drivers/virt/gunyah/gh_rm_drv".format(tv),
-        ],
-        kernel_build = kernel_build,
-        visibility = ["//visibility:public"],
-    )
-
     # Note: cs35l41_dlkm.ko and swr_haptics_dlkm.ko are built canonically by
     # //vendor/qcom/opensource/audio-kernel (wired with machine_dlkm & xiaomi qti_battery_charger).
 
     all_targets = [
         ":{}_hwid".format(tv),
         ":{}_ir-spi".format(tv),
-        ":{}_dump_display".format(tv),
         ":{}_xiaomi_wifi_gpio".format(tv),
         ":{}_mi_thermal_interface".format(tv),
         ":{}_goodix_fod".format(tv),
@@ -290,7 +254,6 @@ def define_xiaomi_bsp_modules(target = "pineapple", variant = "gki"):
         ":{}_synaptics_tcm2".format(tv),
         ":{}_qti_battery_charger".format(tv),
         ":{}_qcom-hv-haptics".format(tv),
-        ":{}_mi_md_kmsg".format(tv),
     ]
 
     copy_to_dist_dir(

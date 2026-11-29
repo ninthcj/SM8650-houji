@@ -69,7 +69,6 @@ def define_target_variant_modules(target, variant, registry, modules, config_opt
 
     deps = select({
         "//build/qcom_build_extensions:qtisocrepo_true": [
-            "//soc-repo:{}/kernel/trace/qcom_ipc_logging".format(kernel_build),
             "//soc-repo:{}/drivers/remoteproc/rproc_qcom_common".format(kernel_build),
             "//soc-repo:{}/drivers/remoteproc/qcom_spss".format(kernel_build),
         ],

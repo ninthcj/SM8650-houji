@@ -101,7 +101,7 @@ STOCK_6_1_TO_6_18_MAP: dict[str, list[str]] = {
 }
 
 ESSENTIAL_STAGE1_6_18 = [
-    "qtee_shmbridge.ko", "crm.ko", "mi_md_kmsg.ko", "nvmem_qfprom.ko", "qti-fixed-regulator.ko",
+    "qtee_shmbridge.ko", "crm.ko", "nvmem_qfprom.ko", "qti-fixed-regulator.ko",
     "llcc-qcom.ko", "pm8941-pwrkey.ko", "qcom_ice.ko", "ufshcd-crypto-qti.ko", "ufs-qcom.ko",
     "phy-qcom-ufs.ko", "phy-qcom-ufs-qmp-v4-pineapple.ko", "gcc-pineapple.ko", "tcsrcc-pineapple.ko",
     "pinctrl-pineapple.ko", "qnoc-pineapple.ko", "qcom_stats.ko", "qti_pmic_glink.ko",
@@ -111,11 +111,15 @@ ESSENTIAL_STAGE1_6_18 = [
 ]
 
 ESSENTIAL_RECOVERY_6_18 = [
-    "msm_drm.ko", "qti_battery_charger.ko", "qcom-hv-haptics.ko", "mi_thermal_interface.ko",
-    "hwid.ko", "dump_display.ko", "dwc3-msm.ko", "usb_f_ccid.ko", "usb_f_cdev.ko",
-    "usb_f_gsi.ko", "usb_f_qdss.ko", "phy-msm-snps-eusb2.ko", "phy-msm-ssusb-qmp.ko",
-    "phy-qcom-emu.ko",
+    "msm_drm.ko", "xiaomi_touch.ko", "synaptics_tcm2.ko", "qti_battery_charger.ko",
+    "qcom-hv-haptics.ko", "mi_thermal_interface.ko", "hwid.ko", "dwc3-msm.ko",
+    "phy-msm-snps-eusb2.ko", "phy-msm-ssusb-qmp.ko",
 ]
+
+RECOVERY_SKIP_STAGE2_ONLY = frozenset({
+    "usb_f_gsi.ko", "usb_f_cdev.ko", "usb_f_ccid.ko", "snd-usb-audio-qmi.ko",
+    "xiaomi_wifi_gpio.ko", "ir-spi.ko", "goodix_fod.ko",
+})
 
 
 def norm_mod(name: str) -> str:
@@ -945,7 +949,7 @@ timeout 180 qemu-system-aarch64 \
     return {
         "ok": ok,
         "container_image": QEMU_IMAGE,
-        "log_file": str(log_path),
+        "log_file": log_path.name,
         "booted_expected_release": booted_banner,
         "completed_cleanly": done_marker,
         "proc_modules_loaded_count": int(lsmod_m.group(1)) if lsmod_m else 0,
@@ -1017,10 +1021,6 @@ def main() -> int:
     parser.add_argument("--mode", choices=["auto", "staged", "dry-run"], default="staged")
     parser.add_argument("--skip-qemu", action="store_true", help="Skip live QEMU smoke test")
     parser.add_argument(
-        "--boot-guard-sec", type=int, default=0,
-        help="mi_md_kmsg.boot_guard_sec cmdline parameter (0 for production release, >0 for bringup guard)",
-    )
-    parser.add_argument(
         "--rom-dir", "--yaap-dir", dest="rom_dir", type=Path, default=_default_rom_dir(),
         help="Synced Android ROM build root (YAAP, LineageOS, AOSP, etc.)",
     )
@@ -1034,9 +1034,6 @@ def main() -> int:
     parser.add_argument("--work-dir", type=Path, default=REPO_ROOT / "out-6.18/work", help="Scratch work dir")
     parser.add_argument("--fingerprint", default=None, help="Build fingerprint embedded in AVB properties (auto-detected from target_files)")
     args = parser.parse_args()
-
-    if args.boot_guard_sec < 0:
-        raise ValueError(f"--boot-guard-sec must be >= 0, got {args.boot_guard_sec}")
 
     rom_dir = args.rom_dir.resolve()
     kp6_dir = args.kp6_dir.resolve()
@@ -1139,8 +1136,7 @@ def main() -> int:
         "qcom_hwspinlock.ko", "smem.ko", "qcom-scm.ko",
         "qcom-spmi-pmic.ko", "spmi-pmic-arb.ko", "nvmem_qcom-spmi-sdam.ko",
         "gh_ctrl.ko", "gh_msgq.ko", "gh_dbl.ko", "gh_arm_drv.ko", "gh_rm_drv.ko",
-        "minidump.ko", "qcom_wdt_core.ko", "gh_virt_wdt.ko", "mi_md_kmsg.ko",
-        "gh_panic_notifier.ko", "dmesg_dumper.ko",
+        "qcom_wdt_core.ko", "gh_virt_wdt.ko", "gh_panic_notifier.ko",
     ]
     stage1_seeds: list[str] = []
     for fn in early_wdt_priority:
@@ -1163,7 +1159,7 @@ def main() -> int:
 
     recovery_seeds = list(stage1_seeds)
     for fn in map_stock_list(mod_map["load_lists"]["stage1_vendor_ramdisk_recovery"]):
-        if fn not in recovery_seeds:
+        if fn not in recovery_seeds and fn not in RECOVERY_SKIP_STAGE2_ONLY:
             recovery_seeds.append(fn)
     for fn in ESSENTIAL_RECOVERY_6_18:
         pfn = norm_to_pool_fn.get(norm_mod(fn))
@@ -1289,7 +1285,7 @@ def main() -> int:
         tok for tok in tmpl["vendor_cmdline"].split()
         if not tok.startswith(("swinfo.fingerprint=", "mtdoops.fingerprint=", "module_blacklist=", "mi_md_kmsg.boot_guard_sec="))
     )
-    for tok in f"{EXTRA_VENDOR_CMDLINE} mi_md_kmsg.boot_guard_sec={args.boot_guard_sec}".split():
+    for tok in EXTRA_VENDOR_CMDLINE.split():
         if tok not in vendor_cmdline.split():
             vendor_cmdline = f"{vendor_cmdline} {tok}"
 
@@ -1453,6 +1449,9 @@ def main() -> int:
         "--output", vbmeta_sys_out,
     ], env=env)
 
+    init_boot_out = out_images_dir / "init_boot.img"
+    shutil.copy2(tf_imgs / "init_boot.img", init_boot_out)
+
     vbmeta_out = out_images_dir / "vbmeta.img"
     run([
         host_bin / "avbtool", "make_vbmeta_image", "--algorithm", "SHA256_RSA4096",
@@ -1460,7 +1459,7 @@ def main() -> int:
         "--chain_partition", f"boot:4:{pub_bin}", "--chain_partition", f"dtbo:3:{pub_bin}",
         "--chain_partition", f"recovery:1:{pub_bin}", "--chain_partition", f"vbmeta_system:2:{pub_bin}",
         "--chain_partition", f"vendor_boot:5:{pub_bin}",
-        "--include_descriptors_from_image", tf_imgs / "init_boot.img",
+        "--include_descriptors_from_image", init_boot_out,
         "--include_descriptors_from_image", tf_imgs / "odm.img",
         "--include_descriptors_from_image", tf_imgs / "vendor.img",
         "--include_descriptors_from_image", out_images_dir / "vendor_dlkm.img",
@@ -1471,9 +1470,9 @@ def main() -> int:
     if avb_verify_dir.exists():
         shutil.rmtree(avb_verify_dir)
     avb_verify_dir.mkdir(parents=True)
-    for name in ("boot", "dtbo", "vendor_boot", "recovery", "system_dlkm", "vendor_dlkm", "vbmeta_system", "vbmeta"):
+    for name in ("boot", "dtbo", "init_boot", "vendor_boot", "recovery", "system_dlkm", "vendor_dlkm", "vbmeta_system", "vbmeta"):
         (avb_verify_dir / f"{name}.img").symlink_to(out_images_dir / f"{name}.img")
-    for name in ("init_boot", "odm", "product", "system", "system_ext", "vendor"):
+    for name in ("odm", "product", "system", "system_ext", "vendor"):
         (avb_verify_dir / f"{name}.img").symlink_to(tf_imgs / f"{name}.img")
 
     avb_vbmeta_out = run([host_bin / "avbtool", "verify_image", "--image", avb_verify_dir / "vbmeta.img", "--key", pub_pem, "--follow_chain_partitions"], env=env, capture=True).stdout
@@ -1507,7 +1506,7 @@ def main() -> int:
         "status": "PASS" if overall_pass else "FAIL",
         "mode": inp["mode"],
         "kernel_release": release,
-        "boot_guard_sec": args.boot_guard_sec,
+        "rootless": True,
         "strict_gki_2_0": {
             "config_pstore_ram_builtin": pstore_ram_builtin,
             "config_pstore_ram_module": pstore_ram_module,
@@ -1516,6 +1515,7 @@ def main() -> int:
         "images": {
             "boot.img": {"file": boot_out.name, "original_bytes": boot_orig_size, "final_bytes": boot_out.stat().st_size, "sha256": sha256_file(boot_out)},
             "dtbo.img": {"file": dtbo_out.name, "original_bytes": dtbo_orig_size, "final_bytes": dtbo_out.stat().st_size, "sha256": sha256_file(dtbo_out)},
+            "init_boot.img": {"file": init_boot_out.name, "final_bytes": init_boot_out.stat().st_size, "sha256": sha256_file(init_boot_out)},
             "vendor_boot.img": {
                 "file": vendor_boot_out.name, "original_bytes": vendor_boot_orig_size, "final_bytes": vendor_boot_out.stat().st_size,
                 "sha256": sha256_file(vendor_boot_out), "vendor_cmdline": vendor_cmdline,
@@ -1545,7 +1545,7 @@ def main() -> int:
         },
     }
     (out_images_dir / "ASSEMBLY_VERIFICATION.json").write_text(json.dumps(report, indent=2) + "\n")
-    sum_names = ["boot.img", "dtbo.img", "vendor_boot.img", "recovery.img", "system_dlkm.img", "vendor_dlkm.img", "vbmeta_system.img", "vbmeta.img"]
+    sum_names = ["boot.img", "dtbo.img", "init_boot.img", "recovery.img", "system_dlkm.img", "vbmeta.img", "vbmeta_system.img", "vendor_boot.img", "vendor_dlkm.img"]
     (out_images_dir / "SHA256SUMS").write_text("\n".join(f"{sha256_file(out_images_dir / name)}  {name}" for name in sum_names) + "\n")
 
     print("\n================ ASSEMBLY SUMMARY ================", flush=True)

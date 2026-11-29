@@ -139,6 +139,14 @@ def split_concat_dtb(path: Path) -> list[bytes]:
     return blobs
 
 
+def _clean_path_label(path: Path) -> str:
+    resolved = path.resolve()
+    for base in (REPO_ROOT.resolve(), PROJECT_ROOT.resolve()):
+        if resolved.is_relative_to(base):
+            return resolved.relative_to(base).as_posix()
+    return path.name
+
+
 def parse_dtbo_img(path: Path) -> tuple[dict, list[bytes]]:
     data = path.read_bytes()
     magic, total_size, header_size, entry_size, entry_count, entries_off, page_size, version = struct.unpack_from(">8I", data, 0)
@@ -164,7 +172,7 @@ def parse_dtbo_img(path: Path) -> tuple[dict, list[bytes]]:
             "xiaomi,miboard-id": [hex(x) for x in (prop_u32_list(fdt, "xiaomi,miboard-id") or [])],
         })
     return {
-        "file": str(path),
+        "file": _clean_path_label(path),
         "size": len(data),
         "header": {
             "magic": hex(magic),

@@ -15081,112 +15081,6 @@ index f4636de..98d5087 100644
 -            "drivers/hwmon/hwmon",
 -        ],
      )
-diff --git a/drivers/hwtracing/coresight/coresight-dummy.c b/drivers/hwtracing/coresight/coresight-dummy.c
-index 1a426f5..82dc34d 100644
---- a/drivers/hwtracing/coresight/coresight-dummy.c
-+++ b/drivers/hwtracing/coresight/coresight-dummy.c
-@@ -209,7 +209,9 @@ static int dummy_probe(struct platform_device *pdev)
- 	struct coresight_desc desc = { 0 };
- 	int trace_id;
- 
--	if (of_device_is_compatible(node, "arm,coresight-dummy-source")) {
-+	if (of_device_is_compatible(node, "arm,coresight-dummy-source") ||
-+	    (of_device_is_compatible(node, "qcom,coresight-dummy") &&
-+	     of_property_read_bool(node, "qcom,dummy-source"))) {
- 
- 		desc.name = coresight_alloc_device_name(&source_devs, dev);
- 		if (!desc.name)
-@@ -220,7 +222,8 @@ static int dummy_probe(struct platform_device *pdev)
- 					CORESIGHT_DEV_SUBTYPE_SOURCE_OTHERS;
- 		desc.ops = &dummy_source_cs_ops;
- 		desc.groups = dummy_source_attr_grps;
--	} else if (of_device_is_compatible(node, "arm,coresight-dummy-sink")) {
-+	} else if (of_device_is_compatible(node, "arm,coresight-dummy-sink") ||
-+		   of_device_is_compatible(node, "qcom,coresight-dummy")) {
- 		desc.name = coresight_alloc_device_name(&sink_devs, dev);
- 		if (!desc.name)
- 			return -ENOMEM;
-@@ -278,12 +281,14 @@ static void dummy_remove(struct platform_device *pdev)
- static const struct of_device_id dummy_match[] = {
- 	{.compatible = "arm,coresight-dummy-source"},
- 	{.compatible = "arm,coresight-dummy-sink"},
-+	{.compatible = "qcom,coresight-dummy"},
- 	{},
- };
-+MODULE_DEVICE_TABLE(of, dummy_match);
- 
- static struct platform_driver dummy_driver = {
- 	.probe	= dummy_probe,
--	.remove_new = dummy_remove,
-+	.remove = dummy_remove,
- 	.driver	= {
- 		.name   = "coresight-dummy",
- 		.of_match_table = dummy_match,
-diff --git a/drivers/hwtracing/coresight/coresight-etm4x-core.c b/drivers/hwtracing/coresight/coresight-etm4x-core.c
-index 9646196..83bb4ce 100644
---- a/drivers/hwtracing/coresight/coresight-etm4x-core.c
-+++ b/drivers/hwtracing/coresight/coresight-etm4x-core.c
-@@ -2462,7 +2462,7 @@ MODULE_DEVICE_TABLE(acpi, etm4x_acpi_ids);
- 
- static struct platform_driver etm4_platform_driver = {
- 	.probe		= etm4_probe_platform_dev,
--	.remove_new	= etm4_remove_platform_dev,
-+	.remove	= etm4_remove_platform_dev,
- 	.driver			= {
- 		.name			= "coresight-etm4x",
- 		.of_match_table		= etm4_sysreg_match,
-diff --git a/drivers/hwtracing/coresight/coresight-funnel.c b/drivers/hwtracing/coresight/coresight-funnel.c
-index 84ef1e2..7d4d831 100644
---- a/drivers/hwtracing/coresight/coresight-funnel.c
-+++ b/drivers/hwtracing/coresight/coresight-funnel.c
-@@ -500,7 +500,7 @@ MODULE_DEVICE_TABLE(acpi, funnel_acpi_ids);
- 
- static struct platform_driver funnel_driver = {
- 	.probe		= funnel_platform_probe,
--	.remove_new	= funnel_platform_remove,
-+	.remove	= funnel_platform_remove,
- 	.driver		= {
- 		.name   = "coresight-funnel",
- 		/* THIS_MODULE is taken care of by platform_driver_register() */
-diff --git a/drivers/hwtracing/coresight/coresight-replicator.c b/drivers/hwtracing/coresight/coresight-replicator.c
-index 9690ed3..634edbe 100644
---- a/drivers/hwtracing/coresight/coresight-replicator.c
-+++ b/drivers/hwtracing/coresight/coresight-replicator.c
-@@ -466,7 +466,7 @@ MODULE_DEVICE_TABLE(acpi, replicator_acpi_ids);
- 
- static struct platform_driver replicator_driver = {
- 	.probe          = replicator_platform_probe,
--	.remove_new     = replicator_platform_remove,
-+	.remove     = replicator_platform_remove,
- 	.driver         = {
- 		.name   = "coresight-replicator",
- 		/* THIS_MODULE is taken care of by platform_driver_register() */
-diff --git a/drivers/hwtracing/coresight/coresight-stm.c b/drivers/hwtracing/coresight/coresight-stm.c
-index ddcd29b..6bc11d7 100644
---- a/drivers/hwtracing/coresight/coresight-stm.c
-+++ b/drivers/hwtracing/coresight/coresight-stm.c
-@@ -1169,7 +1169,7 @@ MODULE_DEVICE_TABLE(acpi, stm_acpi_ids);
- 
- static struct platform_driver stm_platform_driver = {
- 	.probe	= stm_platform_probe,
--	.remove_new = stm_platform_remove,
-+	.remove = stm_platform_remove,
- 	.driver	= {
- 		.name			= "coresight-stm-platform",
- 		.acpi_match_table	= ACPI_PTR(stm_acpi_ids),
-diff --git a/drivers/hwtracing/coresight/coresight-tmc-core.c b/drivers/hwtracing/coresight/coresight-tmc-core.c
-index 9bba15e..75b7841 100644
---- a/drivers/hwtracing/coresight/coresight-tmc-core.c
-+++ b/drivers/hwtracing/coresight/coresight-tmc-core.c
-@@ -1261,7 +1261,7 @@ MODULE_DEVICE_TABLE(acpi, tmc_acpi_ids);
- 
- static struct platform_driver tmc_platform_driver = {
- 	.probe	= tmc_platform_probe,
--	.remove_new = tmc_platform_remove,
-+	.remove = tmc_platform_remove,
- 	.driver	= {
- 		.name			= "coresight-tmc-platform",
- 		.acpi_match_table	= ACPI_PTR(tmc_acpi_ids),
 diff --git a/drivers/hwtracing/coresight/modules.bzl b/drivers/hwtracing/coresight/modules.bzl
 index b424024..d4cb24d 100644
 --- a/drivers/hwtracing/coresight/modules.bzl
@@ -15199,24 +15093,6 @@ index b424024..d4cb24d 100644
              "kernel/trace/qcom_ipc_logging",
              "drivers/soc/qcom/minidump",
              "drivers/soc/qcom/smem",
-diff --git a/drivers/hwtracing/stm/heartbeat.c b/drivers/hwtracing/stm/heartbeat.c
-index e9496fe..6b4521e 100644
---- a/drivers/hwtracing/stm/heartbeat.c
-+++ b/drivers/hwtracing/stm/heartbeat.c
-@@ -81,10 +81,9 @@ static int stm_heartbeat_init(void)
- 		stm_heartbeat[i].data.type	= STM_USER;
- 		stm_heartbeat[i].data.link	= stm_heartbeat_link;
- 		stm_heartbeat[i].data.unlink	= stm_heartbeat_unlink;
--		hrtimer_init(&stm_heartbeat[i].hrtimer, CLOCK_MONOTONIC,
--			     HRTIMER_MODE_ABS);
--		stm_heartbeat[i].hrtimer.function =
--			stm_heartbeat_hrtimer_handler;
-+		hrtimer_setup(&stm_heartbeat[i].hrtimer,
-+			      stm_heartbeat_hrtimer_handler,
-+			      CLOCK_MONOTONIC, HRTIMER_MODE_ABS);
- 
- 		ret = stm_source_register_device(NULL, &stm_heartbeat[i].data);
- 		if (ret)
 diff --git a/drivers/i2c/busses/i2c-msm-geni.c b/drivers/i2c/busses/i2c-msm-geni.c
 index 3d8c12d..1076876 100644
 --- a/drivers/i2c/busses/i2c-msm-geni.c
@@ -15447,19 +15323,6 @@ index c560c0a..6b0dc86 100644
  
  	mutex_lock(&chip->status_lock);
  	mod_sel_val[0] = sel & 0xff;
-diff --git a/drivers/interconnect/qcom/canoe.c b/drivers/interconnect/qcom/canoe.c
-index ca112b1..acd394f 100644
---- a/drivers/interconnect/qcom/canoe.c
-+++ b/drivers/interconnect/qcom/canoe.c
-@@ -4240,7 +4240,7 @@ MODULE_DEVICE_TABLE(of, qnoc_of_match);
- 
- static struct platform_driver qnoc_driver = {
- 	.probe = qnoc_probe,
--	.remove_new = qcom_icc_rpmh_remove,
-+	.remove = qcom_icc_rpmh_remove,
- 	.driver = {
- 		.name = "qnoc-canoe",
- 		.of_match_table = qnoc_of_match,
 diff --git a/drivers/interconnect/qcom/icc-debug.h b/drivers/interconnect/qcom/icc-debug.h
 index d747854..bd9fbba 100644
 --- a/drivers/interconnect/qcom/icc-debug.h
@@ -15666,32 +15529,6 @@ index b8ffadc..ed2ad15 100644
              "kernel/trace/qcom_ipc_logging",
          ],
      )
-diff --git a/drivers/interconnect/qcom/msm8996.c b/drivers/interconnect/qcom/msm8996.c
-index 5a0cc80..3ebc103 100644
---- a/drivers/interconnect/qcom/msm8996.c
-+++ b/drivers/interconnect/qcom/msm8996.c
-@@ -2109,7 +2109,7 @@ MODULE_DEVICE_TABLE(of, qnoc_of_match);
- 
- static struct platform_driver qnoc_driver = {
- 	.probe = qnoc_probe,
--	.remove_new = qnoc_remove,
-+	.remove = qnoc_remove,
- 	.driver = {
- 		.name = "qnoc-msm8996",
- 		.of_match_table = qnoc_of_match,
-diff --git a/drivers/interconnect/qcom/qdu1000.c b/drivers/interconnect/qcom/qdu1000.c
-index 2bb7e43..3c2ca0c 100644
---- a/drivers/interconnect/qcom/qdu1000.c
-+++ b/drivers/interconnect/qcom/qdu1000.c
-@@ -1046,7 +1046,7 @@ MODULE_DEVICE_TABLE(of, qnoc_of_match);
- 
- static struct platform_driver qnoc_driver = {
- 	.probe = qnoc_probe,
--	.remove_new = qcom_icc_rpmh_remove,
-+	.remove = qcom_icc_rpmh_remove,
- 	.driver = {
- 		.name = "qnoc-qdu1000",
- 		.of_match_table = qnoc_of_match,
 diff --git a/drivers/interconnect/qcom/qnoc-qos.c b/drivers/interconnect/qcom/qnoc-qos.c
 index 8cedb71..468cf6a 100644
 --- a/drivers/interconnect/qcom/qnoc-qos.c
@@ -15701,97 +15538,6 @@ index 8cedb71..468cf6a 100644
  
  MODULE_LICENSE("GPL");
 +MODULE_DESCRIPTION("Qualcomm Technologies, Inc. QNoC QoS driver");
-diff --git a/drivers/interconnect/qcom/sa8775p.c b/drivers/interconnect/qcom/sa8775p.c
-index 64a7a89..acc7ebb 100644
---- a/drivers/interconnect/qcom/sa8775p.c
-+++ b/drivers/interconnect/qcom/sa8775p.c
-@@ -2519,7 +2519,7 @@ MODULE_DEVICE_TABLE(of, qnoc_of_match);
- 
- static struct platform_driver qnoc_driver = {
- 	.probe = qcom_icc_rpmh_probe,
--	.remove_new = qcom_icc_rpmh_remove,
-+	.remove = qcom_icc_rpmh_remove,
- 	.driver = {
- 		.name = "qnoc-sa8775p",
- 		.of_match_table = qnoc_of_match,
-diff --git a/drivers/interconnect/qcom/sc8280xp.c b/drivers/interconnect/qcom/sc8280xp.c
-index c2dcea0..24d21ca 100644
---- a/drivers/interconnect/qcom/sc8280xp.c
-+++ b/drivers/interconnect/qcom/sc8280xp.c
-@@ -2392,7 +2392,7 @@ MODULE_DEVICE_TABLE(of, qnoc_of_match);
- 
- static struct platform_driver qnoc_driver = {
- 	.probe = qcom_icc_rpmh_probe,
--	.remove_new = qcom_icc_rpmh_remove,
-+	.remove = qcom_icc_rpmh_remove,
- 	.driver = {
- 		.name = "qnoc-sc8280xp",
- 		.of_match_table = qnoc_of_match,
-diff --git a/drivers/interconnect/qcom/sdx75.c b/drivers/interconnect/qcom/sdx75.c
-index f954bd1..b4212a4 100644
---- a/drivers/interconnect/qcom/sdx75.c
-+++ b/drivers/interconnect/qcom/sdx75.c
-@@ -1083,7 +1083,7 @@ MODULE_DEVICE_TABLE(of, qnoc_of_match);
- 
- static struct platform_driver qnoc_driver = {
- 	.probe = qcom_icc_rpmh_probe,
--	.remove_new = qcom_icc_rpmh_remove,
-+	.remove = qcom_icc_rpmh_remove,
- 	.driver = {
- 		.name = "qnoc-sdx75",
- 		.of_match_table = qnoc_of_match,
-diff --git a/drivers/interconnect/qcom/sm6115.c b/drivers/interconnect/qcom/sm6115.c
-index 87927a1..bdaa6c1 100644
---- a/drivers/interconnect/qcom/sm6115.c
-+++ b/drivers/interconnect/qcom/sm6115.c
-@@ -1402,7 +1402,7 @@ MODULE_DEVICE_TABLE(of, qnoc_of_match);
- 
- static struct platform_driver qnoc_driver = {
- 	.probe = qnoc_probe,
--	.remove_new = qnoc_remove,
-+	.remove = qnoc_remove,
- 	.driver = {
- 		.name = "qnoc-sm6115",
- 		.of_match_table = qnoc_of_match,
-diff --git a/drivers/interconnect/qcom/sm7150.c b/drivers/interconnect/qcom/sm7150.c
-index 9fd11e0..41b7fa9 100644
---- a/drivers/interconnect/qcom/sm7150.c
-+++ b/drivers/interconnect/qcom/sm7150.c
-@@ -1731,7 +1731,7 @@ MODULE_DEVICE_TABLE(of, qnoc_of_match);
- 
- static struct platform_driver qnoc_driver = {
- 	.probe = qcom_icc_rpmh_probe,
--	.remove_new = qcom_icc_rpmh_remove,
-+	.remove = qcom_icc_rpmh_remove,
- 	.driver = {
- 		.name = "qnoc-sm7150",
- 		.of_match_table = qnoc_of_match,
-diff --git a/drivers/interconnect/qcom/sm8450.c b/drivers/interconnect/qcom/sm8450.c
-index 98575c5..c44af08 100644
---- a/drivers/interconnect/qcom/sm8450.c
-+++ b/drivers/interconnect/qcom/sm8450.c
-@@ -1885,7 +1885,7 @@ MODULE_DEVICE_TABLE(of, qnoc_of_match);
- 
- static struct platform_driver qnoc_driver = {
- 	.probe = qcom_icc_rpmh_probe,
--	.remove_new = qcom_icc_rpmh_remove,
-+	.remove = qcom_icc_rpmh_remove,
- 	.driver = {
- 		.name = "qnoc-sm8450",
- 		.of_match_table = qnoc_of_match,
-diff --git a/drivers/interconnect/qcom/sm8550.c b/drivers/interconnect/qcom/sm8550.c
-index 208a6c2..0817f63 100644
---- a/drivers/interconnect/qcom/sm8550.c
-+++ b/drivers/interconnect/qcom/sm8550.c
-@@ -1645,7 +1645,7 @@ MODULE_DEVICE_TABLE(of, qnoc_of_match);
- 
- static struct platform_driver qnoc_driver = {
- 	.probe = qcom_icc_rpmh_probe,
--	.remove_new = qcom_icc_rpmh_remove,
-+	.remove = qcom_icc_rpmh_remove,
- 	.driver = {
- 		.name = "qnoc-sm8550",
- 		.of_match_table = qnoc_of_match,
 diff --git a/drivers/interconnect/qcom/sm8650.c b/drivers/interconnect/qcom/sm8650.c
 index 342c373..478fe9d 100644
 --- a/drivers/interconnect/qcom/sm8650.c
@@ -15804,58 +15550,6 @@ index 342c373..478fe9d 100644
 +	.remove = qcom_icc_rpmh_remove,
  	.driver = {
  		.name = "qnoc-sm8650",
- 		.of_match_table = qnoc_of_match,
-diff --git a/drivers/interconnect/qcom/sun.c b/drivers/interconnect/qcom/sun.c
-index 1f5fbfd..aeacddd 100644
---- a/drivers/interconnect/qcom/sun.c
-+++ b/drivers/interconnect/qcom/sun.c
-@@ -3886,7 +3886,7 @@ MODULE_DEVICE_TABLE(of, qnoc_of_match);
- 
- static struct platform_driver qnoc_driver = {
- 	.probe = qnoc_probe,
--	.remove_new = qcom_icc_rpmh_remove,
-+	.remove = qcom_icc_rpmh_remove,
- 	.driver = {
- 		.name = "qnoc-sun",
- 		.of_match_table = qnoc_of_match,
-diff --git a/drivers/interconnect/qcom/vienna.c b/drivers/interconnect/qcom/vienna.c
-index 33b93f0..b59ea41 100644
---- a/drivers/interconnect/qcom/vienna.c
-+++ b/drivers/interconnect/qcom/vienna.c
-@@ -1880,7 +1880,7 @@ MODULE_DEVICE_TABLE(of, qnoc_of_match);
- 
- static struct platform_driver qnoc_driver = {
- 	.probe = qnoc_probe,
--	.remove_new = qcom_icc_rpmh_remove,
-+	.remove = qcom_icc_rpmh_remove,
- 	.driver = {
- 		.name = "qnoc-vienna",
- 		.of_match_table = qnoc_of_match,
-diff --git a/drivers/interconnect/qcom/x1e80100.c b/drivers/interconnect/qcom/x1e80100.c
-index 452c903..06a71a9 100644
---- a/drivers/interconnect/qcom/x1e80100.c
-+++ b/drivers/interconnect/qcom/x1e80100.c
-@@ -2857,7 +2857,7 @@ MODULE_DEVICE_TABLE(of, qnoc_of_match);
- 
- static struct platform_driver qnoc_driver = {
- 	.probe = qcom_icc_rpmh_probe,
--	.remove_new = qcom_icc_rpmh_remove,
-+	.remove = qcom_icc_rpmh_remove,
- 	.driver = {
- 		.name = "qnoc-x1e80100",
- 		.of_match_table = qnoc_of_match,
-diff --git a/drivers/interconnect/qcom/yupik.c b/drivers/interconnect/qcom/yupik.c
-index 4e72796..d65c793 100644
---- a/drivers/interconnect/qcom/yupik.c
-+++ b/drivers/interconnect/qcom/yupik.c
-@@ -2545,7 +2545,7 @@ MODULE_DEVICE_TABLE(of, qnoc_of_match);
- 
- static struct platform_driver qnoc_driver = {
- 	.probe = qnoc_probe,
--	.remove_new = qcom_icc_rpmh_remove,
-+	.remove = qcom_icc_rpmh_remove,
- 	.driver = {
- 		.name = "qnoc-yupik",
  		.of_match_table = qnoc_of_match,
 diff --git a/drivers/iommu/Kconfig b/drivers/iommu/Kconfig
 index 8520c20..1768676 100644
@@ -16237,34 +15931,6 @@ index b6e99a5..1868334 100644
  IRQCHIP_PLATFORM_DRIVER_END(qcom_pdc)
  MODULE_DESCRIPTION("Qualcomm Technologies, Inc. Power Domain Controller");
  MODULE_LICENSE("GPL v2");
-diff --git a/drivers/leds/flash/leds-qcom-flash.c b/drivers/leds/flash/leds-qcom-flash.c
-index f3aedba..2863ce7 100644
---- a/drivers/leds/flash/leds-qcom-flash.c
-+++ b/drivers/leds/flash/leds-qcom-flash.c
-@@ -1329,7 +1329,7 @@ static struct platform_driver qcom_flash_led_driver = {
- 		.of_match_table = qcom_flash_led_match_table,
- 	},
- 	.probe = qcom_flash_led_probe,
--	.remove_new = qcom_flash_led_remove,
-+	.remove = qcom_flash_led_remove,
- };
- 
- module_platform_driver(qcom_flash_led_driver);
-diff --git a/drivers/leds/leds-qpnp-vibrator-ldo.c b/drivers/leds/leds-qpnp-vibrator-ldo.c
-index 3649596..9b39dc7 100644
---- a/drivers/leds/leds-qpnp-vibrator-ldo.c
-+++ b/drivers/leds/leds-qpnp-vibrator-ldo.c
-@@ -362,8 +362,8 @@ static int qpnp_vibrator_ldo_probe(struct platform_device *pdev)
- 	mutex_init(&chip->lock);
- 	INIT_WORK(&chip->overdrive_work, qpnp_vib_overdrive_work);
- 
--	hrtimer_init(&chip->overdrive_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
--	chip->overdrive_timer.function = vib_overdrive_timer;
-+	hrtimer_setup(&chip->overdrive_timer, vib_overdrive_timer,
-+		      CLOCK_MONOTONIC, HRTIMER_MODE_REL);
- 	dev_set_drvdata(&pdev->dev, chip);
- 
- 	chip->cdev.name = "vibrator";
 diff --git a/drivers/leds/leds-qti-flash.c b/drivers/leds/leds-qti-flash.c
 index e61172f..c5ae009 100644
 --- a/drivers/leds/leds-qti-flash.c
@@ -16417,95 +16083,6 @@ index 3c30d90..bfd9fcd 100644
  	.driver = {
  		   .name = "sdhci_msm",
  		   .probe_type = PROBE_PREFER_ASYNCHRONOUS,
-diff --git a/drivers/net/ethernet/stmicro/stmmac/stmmac_main.c b/drivers/net/ethernet/stmicro/stmmac/stmmac_main.c
-index 19710a1..a73b794 100644
---- a/drivers/net/ethernet/stmicro/stmmac/stmmac_main.c
-+++ b/drivers/net/ethernet/stmicro/stmmac/stmmac_main.c
-@@ -450,7 +450,7 @@ void stmmac_disable_eee_mode(struct stmmac_priv *priv)
- 	}
- 
- 	stmmac_reset_eee_mode(priv, priv->hw);
--	del_timer_sync(&priv->eee_ctrl_timer);
-+	timer_delete_sync(&priv->eee_ctrl_timer);
- 	priv->tx_path_in_lpi_mode = false;
- }
- 
-@@ -463,7 +463,7 @@ void stmmac_disable_eee_mode(struct stmmac_priv *priv)
-  */
- static void stmmac_eee_ctrl_timer(struct timer_list *t)
- {
--	struct stmmac_priv *priv = from_timer(priv, t, eee_ctrl_timer);
-+	struct stmmac_priv *priv = timer_container_of(priv, t, eee_ctrl_timer);
- 
- 	if (stmmac_enable_eee_mode(priv))
- 		mod_timer(&priv->eee_ctrl_timer, STMMAC_LPI_T(priv->tx_lpi_timer));
-@@ -492,7 +492,7 @@ bool stmmac_eee_init(struct stmmac_priv *priv)
- 		if (priv->eee_enabled) {
- 			netdev_dbg(priv->dev, "disable EEE\n");
- 			stmmac_lpi_entry_timer_config(priv, 0);
--			del_timer_sync(&priv->eee_ctrl_timer);
-+			timer_delete_sync(&priv->eee_ctrl_timer);
- 			stmmac_set_eee_timer(priv, priv->hw, 0, eee_tw_timer);
- 			if (priv->hw->xpcs)
- 				xpcs_config_eee(priv->hw->xpcs,
-@@ -514,7 +514,7 @@ bool stmmac_eee_init(struct stmmac_priv *priv)
- 	}
- 
- 	if (priv->plat->has_gmac4 && priv->tx_lpi_timer <= STMMAC_ET_MAX) {
--		del_timer_sync(&priv->eee_ctrl_timer);
-+		timer_delete_sync(&priv->eee_ctrl_timer);
- 		priv->tx_path_in_lpi_mode = false;
- 		stmmac_lpi_entry_timer_config(priv, 1);
- 	} else {
-@@ -3232,8 +3232,8 @@ static void stmmac_init_coalesce(struct stmmac_priv *priv)
- 		priv->tx_coal_frames[chan] = STMMAC_TX_FRAMES;
- 		priv->tx_coal_timer[chan] = STMMAC_COAL_TX_TIMER;
- 
--		hrtimer_init(&tx_q->txtimer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
--		tx_q->txtimer.function = stmmac_tx_timer;
-+		hrtimer_setup(&tx_q->txtimer, stmmac_tx_timer, CLOCK_MONOTONIC,
-+			      HRTIMER_MODE_REL);
- 	}
- 
- 	for (chan = 0; chan < rx_channel_count; chan++)
-@@ -4199,7 +4199,7 @@ static int stmmac_release(struct net_device *dev)
- 
- 	if (priv->eee_enabled) {
- 		priv->tx_path_in_lpi_mode = false;
--		del_timer_sync(&priv->eee_ctrl_timer);
-+		timer_delete_sync(&priv->eee_ctrl_timer);
- 	}
- 
- 	/* Stop TX/RX DMA and clear the descriptors */
-@@ -7193,8 +7193,8 @@ int stmmac_xdp_open(struct net_device *dev)
- 		stmmac_set_tx_tail_ptr(priv, priv->ioaddr,
- 				       tx_q->tx_tail_addr, chan);
- 
--		hrtimer_init(&tx_q->txtimer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
--		tx_q->txtimer.function = stmmac_tx_timer;
-+		hrtimer_setup(&tx_q->txtimer, stmmac_tx_timer, CLOCK_MONOTONIC,
-+			      HRTIMER_MODE_REL);
- 	}
- 
- 	/* Enable the MAC Rx/Tx */
-@@ -7604,7 +7604,7 @@ int stmmac_reinit_ringparam(struct net_device *dev, u32 rx_size, u32 tx_size)
-  */
- static void stmmac_fpe_verify_timer(struct timer_list *t)
- {
--	struct stmmac_fpe_cfg *fpe_cfg = from_timer(fpe_cfg, t, verify_timer);
-+	struct stmmac_fpe_cfg *fpe_cfg = timer_container_of(fpe_cfg, t, verify_timer);
- 	struct stmmac_priv *priv = container_of(fpe_cfg, struct stmmac_priv,
- 						fpe_cfg);
- 	unsigned long flags;
-@@ -8110,7 +8110,7 @@ int stmmac_suspend(struct device *dev)
- 
- 	if (priv->eee_enabled) {
- 		priv->tx_path_in_lpi_mode = false;
--		del_timer_sync(&priv->eee_ctrl_timer);
-+		timer_delete_sync(&priv->eee_ctrl_timer);
- 	}
- 
- 	/* Stop TX/RX DMA */
 diff --git a/drivers/net/phy/aquantia/modules.bzl b/drivers/net/phy/aquantia/modules.bzl
 index a531b36..7ea8a53 100644
 --- a/drivers/net/phy/aquantia/modules.bzl
@@ -16533,68 +16110,6 @@ index 292b805..d74bf4b 100644
 +            "drivers/net/phy/realtek/realtek_main.c",
          ],
      )
-diff --git a/drivers/net/wireless/ath/wil6210/main.c b/drivers/net/wireless/ath/wil6210/main.c
-index 59f87d2..c65de76 100644
---- a/drivers/net/wireless/ath/wil6210/main.c
-+++ b/drivers/net/wireless/ath/wil6210/main.c
-@@ -806,7 +806,7 @@ void wil6210_disconnect(struct wil6210_vif *vif, const u8 *bssid,
- 
- 	wil_dbg_misc(wil, "disconnecting\n");
- 
--	del_timer_sync(&vif->connect_timer);
-+	timer_delete_sync(&vif->connect_timer);
- 	_wil6210_disconnect(vif, bssid, reason_code);
- }
- 
-@@ -826,7 +826,7 @@ void wil6210_disconnect_complete(struct wil6210_vif *vif, const u8 *bssid,
- 
- 	wil_dbg_misc(wil, "got disconnect\n");
- 
--	del_timer_sync(&vif->connect_timer);
-+	timer_delete_sync(&vif->connect_timer);
- 	_wil6210_disconnect_complete(vif, bssid, reason_code);
- }
- 
-@@ -1473,7 +1473,7 @@ void wil_abort_scan(struct wil6210_vif *vif, bool sync)
- 		return;
- 
- 	wil_dbg_misc(wil, "Abort scan_request 0x%p\n", vif->scan_request);
--	del_timer_sync(&vif->scan_timer);
-+	timer_delete_sync(&vif->scan_timer);
- 	mutex_unlock(&wil->vif_mutex);
- 	rc = wmi_abort_scan(vif);
- 	if (!rc && sync)
-diff --git a/drivers/net/wireless/ath/wil6210/wmi.c b/drivers/net/wireless/ath/wil6210/wmi.c
-index c4ce4c9..5d42e4a 100644
---- a/drivers/net/wireless/ath/wil6210/wmi.c
-+++ b/drivers/net/wireless/ath/wil6210/wmi.c
-@@ -933,7 +933,7 @@ static void wmi_evt_scan_complete(struct wil6210_vif *vif, int id,
- 		wil_dbg_wmi(wil, "SCAN_COMPLETE(0x%08x)\n", status);
- 		wil_dbg_misc(wil, "Complete scan_request 0x%p aborted %d\n",
- 			     vif->scan_request, info.aborted);
--		del_timer_sync(&vif->scan_timer);
-+		timer_delete_sync(&vif->scan_timer);
- 		cfg80211_scan_done(vif->scan_request, &info);
- 		if (vif->mid == 0)
- 			wil->radio_wdev = wil->main_ndev->ieee80211_ptr;
-@@ -1023,7 +1023,7 @@ static void wmi_evt_connect(struct wil6210_vif *vif, int id, void *d, int len)
- 			mutex_unlock(&wil->mutex);
- 			return;
- 		}
--		del_timer_sync(&vif->connect_timer);
-+		timer_delete_sync(&vif->connect_timer);
- 	} else if ((wdev->iftype == NL80211_IFTYPE_AP) ||
- 		   (wdev->iftype == NL80211_IFTYPE_P2P_GO)) {
- 		if (wil->sta[evt->cid].status != wil_sta_unused) {
-@@ -1815,7 +1815,7 @@ wmi_evt_reassoc_status(struct wil6210_vif *vif, int id, void *d, int len)
- 	wil->sta[cid].stats.ft_roams++;
- 	ether_addr_copy(wil->sta[cid].addr, vif->bss->bssid);
- 	mutex_unlock(&wil->mutex);
--	del_timer_sync(&vif->connect_timer);
-+	timer_delete_sync(&vif->connect_timer);
- 
- 	cfg80211_ref_bss(wiphy, vif->bss);
- 	freq = ieee80211_channel_to_frequency(ch, NL80211_BAND_60GHZ);
 diff --git a/drivers/pci/controller/modules.bzl b/drivers/pci/controller/modules.bzl
 index 8823113..1712e40 100644
 --- a/drivers/pci/controller/modules.bzl
@@ -16785,11 +16300,39 @@ index 31d548b..971460f 100644
  	.driver = {
  		.name	= "qcom-eusb2-repeater",
  		.of_match_table = eusb2_repeater_of_match_table,
+diff --git a/drivers/pinctrl/qcom/Makefile b/drivers/pinctrl/qcom/Makefile
+index 4a74263..d247508 100644
+--- a/drivers/pinctrl/qcom/Makefile
++++ b/drivers/pinctrl/qcom/Makefile
+@@ -10,7 +10,6 @@ obj-$(CONFIG_PINCTRL_SCUBA) += pinctrl-scuba.o
+ 
+ obj-$(CONFIG_PINCTRL_QCOM_SPMI_PMIC) += pinctrl-spmi-gpio.o
+ 
+-obj-$(CONFIG_PINCTRL_QCOM_SPMI_PMIC) += pinctrl-spmi-mpp.o
+ 
+ obj-$(CONFIG_PINCTRL_RAVELIN) += pinctrl-ravelin.o
+ 
 diff --git a/drivers/pinctrl/qcom/modules.bzl b/drivers/pinctrl/qcom/modules.bzl
-index e96a094..02c5409 100644
+index e96a094..f50bfaf 100644
 --- a/drivers/pinctrl/qcom/modules.bzl
 +++ b/drivers/pinctrl/qcom/modules.bzl
-@@ -134,6 +134,26 @@ def register_modules(registry):
+@@ -63,15 +63,6 @@ def register_modules(registry):
+         ],
+     )
+ 
+-    registry.register(
+-        name = "drivers/pinctrl/qcom/pinctrl-spmi-mpp",
+-        out = "pinctrl-spmi-mpp.ko",
+-        config = "CONFIG_PINCTRL_QCOM_SPMI_PMIC",
+-        srcs = [
+-            # do not sort
+-            "drivers/pinctrl/qcom/pinctrl-spmi-mpp.c",
+-        ],
+-    )
+ 
+     registry.register(
+         name = "drivers/pinctrl/qcom/pinctrl-ravelin",
+@@ -134,6 +125,26 @@ def register_modules(registry):
          ],
      )
  
@@ -16816,19 +16359,6 @@ index e96a094..02c5409 100644
      registry.register(
          name = "drivers/pinctrl/qcom/pinctrl-vienna",
          out = "pinctrl-vienna.ko",
-diff --git a/drivers/pinctrl/qcom/pinctrl-canoe.c b/drivers/pinctrl/qcom/pinctrl-canoe.c
-index 0e49af0..49b590a 100644
---- a/drivers/pinctrl/qcom/pinctrl-canoe.c
-+++ b/drivers/pinctrl/qcom/pinctrl-canoe.c
-@@ -2735,7 +2735,7 @@ static struct platform_driver canoe_tlmm_driver = {
- 		.pm = &noirq_msm_pinctrl_dev_pm_ops,
- 	},
- 	.probe = canoe_tlmm_probe,
--	.remove_new = msm_pinctrl_remove,
-+	.remove = msm_pinctrl_remove,
- };
- 
- static int __init canoe_tlmm_init(void)
 diff --git a/drivers/pinctrl/qcom/pinctrl-msm.c b/drivers/pinctrl/qcom/pinctrl-msm.c
 index 9ebb068..8e8e713 100644
 --- a/drivers/pinctrl/qcom/pinctrl-msm.c
@@ -16930,32 +16460,6 @@ index d52486b..9a85070 100644
  int msm_pinctrl_probe(struct platform_device *pdev,
  		      const struct msm_pinctrl_soc_data *soc_data);
  void msm_pinctrl_remove(struct platform_device *pdev);
-diff --git a/drivers/pinctrl/qcom/pinctrl-pikachu.c b/drivers/pinctrl/qcom/pinctrl-pikachu.c
-index 9f55089..7f2c97e 100644
---- a/drivers/pinctrl/qcom/pinctrl-pikachu.c
-+++ b/drivers/pinctrl/qcom/pinctrl-pikachu.c
-@@ -2030,7 +2030,7 @@ static struct platform_driver pikachu_tlmm_driver = {
- 		.of_match_table = pikachu_tlmm_of_match,
- 	},
- 	.probe = pikachu_tlmm_probe,
--	.remove_new = msm_pinctrl_remove,
-+	.remove = msm_pinctrl_remove,
- };
- 
- static int __init pikachu_tlmm_init(void)
-diff --git a/drivers/pinctrl/qcom/pinctrl-ravelin.c b/drivers/pinctrl/qcom/pinctrl-ravelin.c
-index 3dbaf35..83f4fd0 100644
---- a/drivers/pinctrl/qcom/pinctrl-ravelin.c
-+++ b/drivers/pinctrl/qcom/pinctrl-ravelin.c
-@@ -59,7 +59,7 @@ static struct platform_driver ravelin_tlmm_driver = {
- 		.of_match_table = ravelin_tlmm_of_match,
- 	},
- 	.probe = ravelin_tlmm_probe,
--	.remove_new = msm_pinctrl_remove,
-+	.remove = msm_pinctrl_remove,
- };
- 
- static int __init ravelin_tlmm_init(void)
 diff --git a/drivers/pinctrl/qcom/pinctrl-spmi-gpio.c b/drivers/pinctrl/qcom/pinctrl-spmi-gpio.c
 index 497f6a5..741dfdb 100644
 --- a/drivers/pinctrl/qcom/pinctrl-spmi-gpio.c
@@ -17014,147 +16518,6 @@ index 497f6a5..741dfdb 100644
  };
  
  module_platform_driver(pmic_gpio_driver);
-diff --git a/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c b/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c
-index d5a758d..f09670a 100644
---- a/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c
-+++ b/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c
-@@ -369,7 +369,7 @@ static int pmic_mpp_config_get(struct pinctrl_dev *pctldev,
- 			return -EINVAL;
- 		arg = 1;
- 		break;
--	case PIN_CONFIG_OUTPUT:
-+	case PIN_CONFIG_LEVEL:
- 		arg = pad->out_value;
- 		break;
- 	case PMIC_MPP_CONF_DTEST_SELECTOR:
-@@ -446,7 +446,7 @@ static int pmic_mpp_config_set(struct pinctrl_dev *pctldev, unsigned int pin,
- 		case PIN_CONFIG_INPUT_ENABLE:
- 			pad->input_enabled = arg ? true : false;
- 			break;
--		case PIN_CONFIG_OUTPUT:
-+		case PIN_CONFIG_LEVEL:
- 			pad->output_enabled = true;
- 			pad->out_value = arg;
- 			break;
-@@ -575,7 +575,7 @@ static int pmic_mpp_direction_output(struct gpio_chip *chip,
- 	struct pmic_mpp_state *state = gpiochip_get_data(chip);
- 	unsigned long config;
- 
--	config = pinconf_to_config_packed(PIN_CONFIG_OUTPUT, val);
-+	config = pinconf_to_config_packed(PIN_CONFIG_LEVEL, val);
- 
- 	return pmic_mpp_config_set(state->ctrl, pin, &config, 1);
- }
-@@ -599,14 +599,14 @@ static int pmic_mpp_get(struct gpio_chip *chip, unsigned pin)
- 	return !!pad->out_value;
- }
- 
--static void pmic_mpp_set(struct gpio_chip *chip, unsigned pin, int value)
-+static int pmic_mpp_set(struct gpio_chip *chip, unsigned int pin, int value)
- {
- 	struct pmic_mpp_state *state = gpiochip_get_data(chip);
- 	unsigned long config;
- 
--	config = pinconf_to_config_packed(PIN_CONFIG_OUTPUT, value);
-+	config = pinconf_to_config_packed(PIN_CONFIG_LEVEL, value);
- 
--	pmic_mpp_config_set(state->ctrl, pin, &config, 1);
-+	return pmic_mpp_config_set(state->ctrl, pin, &config, 1);
- }
- 
- static int pmic_mpp_of_xlate(struct gpio_chip *chip,
-@@ -1000,7 +1000,7 @@ static struct platform_driver pmic_mpp_driver = {
- 		   .of_match_table = pmic_mpp_of_match,
- 	},
- 	.probe	= pmic_mpp_probe,
--	.remove_new = pmic_mpp_remove,
-+	.remove = pmic_mpp_remove,
- };
- 
- module_platform_driver(pmic_mpp_driver);
-diff --git a/drivers/pinctrl/qcom/pinctrl-sun.c b/drivers/pinctrl/qcom/pinctrl-sun.c
-index 2ceab80..b10c95b 100644
---- a/drivers/pinctrl/qcom/pinctrl-sun.c
-+++ b/drivers/pinctrl/qcom/pinctrl-sun.c
-@@ -2587,7 +2587,7 @@ static struct platform_driver sun_tlmm_driver = {
- 		.of_match_table = sun_tlmm_of_match,
- 	},
- 	.probe = sun_tlmm_probe,
--	.remove_new = msm_pinctrl_remove,
-+	.remove = msm_pinctrl_remove,
- };
- 
- static int __init sun_tlmm_init(void)
-diff --git a/drivers/pinctrl/qcom/pinctrl-vienna.c b/drivers/pinctrl/qcom/pinctrl-vienna.c
-index ddb2667..4e2e206 100644
---- a/drivers/pinctrl/qcom/pinctrl-vienna.c
-+++ b/drivers/pinctrl/qcom/pinctrl-vienna.c
-@@ -2565,7 +2565,7 @@ static struct platform_driver vienna_tlmm_driver = {
- 		.of_match_table = vienna_tlmm_of_match,
- 	},
- 	.probe = vienna_tlmm_probe,
--	.remove_new = msm_pinctrl_remove,
-+	.remove = msm_pinctrl_remove,
- };
- 
- static int __init vienna_tlmm_init(void)
-diff --git a/drivers/pinctrl/qcom/pinctrl-x1e80100.c b/drivers/pinctrl/qcom/pinctrl-x1e80100.c
-index 8dfacb5..b147a9f 100644
---- a/drivers/pinctrl/qcom/pinctrl-x1e80100.c
-+++ b/drivers/pinctrl/qcom/pinctrl-x1e80100.c
-@@ -1873,7 +1873,7 @@ static struct platform_driver x1e80100_pinctrl_driver = {
- 		.of_match_table = x1e80100_pinctrl_of_match,
- 	},
- 	.probe = x1e80100_pinctrl_probe,
--	.remove_new = msm_pinctrl_remove,
-+	.remove = msm_pinctrl_remove,
- };
- 
- static int __init x1e80100_pinctrl_init(void)
-diff --git a/drivers/power/supply/qcom/smb5-iio.c b/drivers/power/supply/qcom/smb5-iio.c
-index 6d3956d..47de078 100644
---- a/drivers/power/supply/qcom/smb5-iio.c
-+++ b/drivers/power/supply/qcom/smb5-iio.c
-@@ -380,7 +380,7 @@ int smb5_iio_set_prop(struct smb_charger *chg, int channel, int val)
- 		chg->adapter_cc_mode = val;
- 		break;
- 	case PSY_IIO_APSD_RERUN:
--		del_timer_sync(&chg->apsd_timer);
-+		timer_delete_sync(&chg->apsd_timer);
- 		chg->apsd_ext_timeout = false;
- 		smblib_rerun_apsd(chg);
- 		break;
-diff --git a/drivers/power/supply/qcom/smb5-lib.c b/drivers/power/supply/qcom/smb5-lib.c
-index d40fa00..13478be 100644
---- a/drivers/power/supply/qcom/smb5-lib.c
-+++ b/drivers/power/supply/qcom/smb5-lib.c
-@@ -1313,7 +1313,7 @@ static void smblib_uusb_removal(struct smb_charger *chg)
- 	chg->uusb_apsd_rerun_done = false;
- 	chg->chg_param.forced_main_fcc = 0;
- 
--	del_timer_sync(&chg->apsd_timer);
-+	timer_delete_sync(&chg->apsd_timer);
- 	chg->apsd_ext_timeout = false;
- 
- 	/* write back the default FLOAT charger configuration */
-@@ -6474,7 +6474,7 @@ static void typec_src_removal(struct smb_charger *chg)
- 
- 	chg->typec_legacy = false;
- 
--	del_timer_sync(&chg->apsd_timer);
-+	timer_delete_sync(&chg->apsd_timer);
- 	chg->apsd_ext_timeout = false;
- }
- 
-@@ -8494,7 +8494,7 @@ int smblib_deinit(struct smb_charger *chg)
- 			alarm_cancel(&chg->chg_termination_alarm);
- 			cancel_work_sync(&chg->chg_termination_work);
- 		}
--		del_timer_sync(&chg->apsd_timer);
-+		timer_delete_sync(&chg->apsd_timer);
- 		cancel_work_sync(&chg->bms_update_work);
- 		cancel_work_sync(&chg->jeita_update_work);
- 		cancel_work_sync(&chg->pl_update_work);
 diff --git a/drivers/power/supply/qti_battery_charger.c b/drivers/power/supply/qti_battery_charger.c
 index 053fb3c..02a93a6 100644
 --- a/drivers/power/supply/qti_battery_charger.c
@@ -17243,32 +16606,6 @@ index 2a14430..9c1b43a 100644
  {
  	sysfs_remove_file(sysfs_kobject, &both_coredumps_attr.attr);
  	sysfs_remove_file(sysfs_kobject, &shutdown_requested_attr.attr);
-diff --git a/drivers/remoteproc/qcom_q6v5_adsp.c b/drivers/remoteproc/qcom_q6v5_adsp.c
-index aff03d3..12120c9 100644
---- a/drivers/remoteproc/qcom_q6v5_adsp.c
-+++ b/drivers/remoteproc/qcom_q6v5_adsp.c
-@@ -841,7 +841,7 @@ MODULE_DEVICE_TABLE(of, adsp_of_match);
- 
- static struct platform_driver adsp_pil_driver = {
- 	.probe = adsp_probe,
--	.remove_new = adsp_remove,
-+	.remove = adsp_remove,
- 	.driver = {
- 		.name = "qcom_q6v5_adsp",
- 		.of_match_table = adsp_of_match,
-diff --git a/drivers/remoteproc/qcom_q6v5_mss.c b/drivers/remoteproc/qcom_q6v5_mss.c
-index a4189c1..6565973 100644
---- a/drivers/remoteproc/qcom_q6v5_mss.c
-+++ b/drivers/remoteproc/qcom_q6v5_mss.c
-@@ -2534,7 +2534,7 @@ MODULE_DEVICE_TABLE(of, q6v5_of_match);
- 
- static struct platform_driver q6v5_driver = {
- 	.probe = q6v5_probe,
--	.remove_new = q6v5_remove,
-+	.remove = q6v5_remove,
- 	.driver = {
- 		.name = "qcom-q6v5-mss",
- 		.of_match_table = q6v5_of_match,
 diff --git a/drivers/remoteproc/qcom_q6v5_pas.c b/drivers/remoteproc/qcom_q6v5_pas.c
 index bfb2e18..fafd65b 100644
 --- a/drivers/remoteproc/qcom_q6v5_pas.c
@@ -17362,19 +16699,6 @@ index bfb2e18..fafd65b 100644
  	.driver = {
  		.name = "qcom_q6v5_pas",
  		.of_match_table = adsp_of_match,
-diff --git a/drivers/remoteproc/qcom_q6v5_wcss.c b/drivers/remoteproc/qcom_q6v5_wcss.c
-index fe468aa..2d6dbb1 100644
---- a/drivers/remoteproc/qcom_q6v5_wcss.c
-+++ b/drivers/remoteproc/qcom_q6v5_wcss.c
-@@ -1112,7 +1112,7 @@ MODULE_DEVICE_TABLE(of, q6v5_wcss_of_match);
- 
- static struct platform_driver q6v5_wcss_driver = {
- 	.probe = q6v5_wcss_probe,
--	.remove_new = q6v5_wcss_remove,
-+	.remove = q6v5_wcss_remove,
- 	.driver = {
- 		.name = "qcom-q6v5-wcss-pil",
- 		.of_match_table = q6v5_wcss_of_match,
 diff --git a/drivers/remoteproc/qcom_spss.c b/drivers/remoteproc/qcom_spss.c
 index 460a788..ff864d5 100644
 --- a/drivers/remoteproc/qcom_spss.c
@@ -17510,19 +16834,6 @@ index c02634c..3529413 100644
  	.driver = {
  		.name = "qcom_glink_rpm",
  		.of_match_table = glink_rpm_of_match,
-diff --git a/drivers/rpmsg/qcom_glink_slatecom.c b/drivers/rpmsg/qcom_glink_slatecom.c
-index 3f1d326..1d7fb02 100644
---- a/drivers/rpmsg/qcom_glink_slatecom.c
-+++ b/drivers/rpmsg/qcom_glink_slatecom.c
-@@ -2409,7 +2409,7 @@ MODULE_DEVICE_TABLE(of, glink_slatecom_of_match);
- 
- static struct platform_driver glink_slatecom_driver = {
- 	.probe = glink_slatecom_probe,
--	.remove_new = glink_slatecom_remove,
-+	.remove = glink_slatecom_remove,
- 	.driver = {
- 		.name = "qcom_glink_slatecom",
- 		.of_match_table = glink_slatecom_of_match,
 diff --git a/drivers/rpmsg/qcom_smd.c b/drivers/rpmsg/qcom_smd.c
 index 8d9b4d0..4d39a08 100644
 --- a/drivers/rpmsg/qcom_smd.c
@@ -17564,73 +16875,6 @@ index 713c501..f9bf31c 100644
  			get_page(page);	/* increment page count */
  			vmf->page = page;
  			return 0; /* success */
-diff --git a/drivers/slimbus/core.c b/drivers/slimbus/core.c
-index af67a25..17d063a 100644
---- a/drivers/slimbus/core.c
-+++ b/drivers/slimbus/core.c
-@@ -347,12 +347,12 @@ static bool slim_eaddr_equal(struct slim_eaddr *a, struct slim_eaddr *b)
- 		a->instance == b->instance);
- }
- 
--static int slim_match_dev(struct device *dev, void *data)
-+static int slim_match_dev(struct device *dev, const void *data)
- {
--	struct slim_eaddr *e_addr = data;
-+	const struct slim_eaddr *e_addr = data;
- 	struct slim_device *sbdev = to_slim_device(dev);
- 
--	return slim_eaddr_equal(&sbdev->e_addr, e_addr);
-+	return slim_eaddr_equal(&sbdev->e_addr, (struct slim_eaddr *)e_addr);
- }
- 
- static struct slim_device *find_slim_device(struct slim_controller *ctrl,
-@@ -395,9 +395,9 @@ struct slim_device *slim_get_device(struct slim_controller *ctrl,
- }
- EXPORT_SYMBOL_GPL(slim_get_device);
- 
--static int of_slim_match_dev(struct device *dev, void *data)
-+static int of_slim_match_dev(struct device *dev, const void *data)
- {
--	struct device_node *np = data;
-+	const struct device_node *np = data;
- 	struct slim_device *sbdev = to_slim_device(dev);
- 
- 	return (sbdev->dev.of_node == np);
-diff --git a/drivers/slimbus/qcom-ngd-ctrl.c b/drivers/slimbus/qcom-ngd-ctrl.c
-index ec497cd..002e711 100644
---- a/drivers/slimbus/qcom-ngd-ctrl.c
-+++ b/drivers/slimbus/qcom-ngd-ctrl.c
-@@ -1925,10 +1925,8 @@ static int of_qcom_slim_ngd_register(struct device *parent,
- 		ngd->id = id;
- 		ngd->pdev->dev.parent = parent;
- 
--		ret = driver_set_override(&ngd->pdev->dev,
--					  &ngd->pdev->driver_override,
--					  QCOM_SLIM_NGD_DRV_NAME,
--					  strlen(QCOM_SLIM_NGD_DRV_NAME));
-+		ret = device_set_driver_override(&ngd->pdev->dev,
-+						 QCOM_SLIM_NGD_DRV_NAME);
- 		if (ret) {
- 			platform_device_put(ngd->pdev);
- 			kfree(ngd);
-@@ -2286,7 +2284,7 @@ static const struct dev_pm_ops qcom_slim_ngd_dev_pm_ops = {
- 
- static struct platform_driver qcom_slim_ngd_ctrl_driver = {
- 	.probe = qcom_slim_ngd_ctrl_probe,
--	.remove_new = qcom_slim_ngd_ctrl_remove,
-+	.remove = qcom_slim_ngd_ctrl_remove,
- 	.driver	= {
- 		.name = "qcom,slim-ngd-ctrl",
- 		.of_match_table = qcom_slim_ngd_dt_match,
-@@ -2295,7 +2293,7 @@ static struct platform_driver qcom_slim_ngd_ctrl_driver = {
- 
- static struct platform_driver qcom_slim_ngd_driver = {
- 	.probe = qcom_slim_ngd_probe,
--	.remove_new = qcom_slim_ngd_remove,
-+	.remove = qcom_slim_ngd_remove,
- 	.driver	= {
- 		.name = QCOM_SLIM_NGD_DRV_NAME,
- 		.pm = &qcom_slim_ngd_dev_pm_ops,
 diff --git a/drivers/soc/qcom/Kconfig b/drivers/soc/qcom/Kconfig
 index 78d8753..20b020e 100644
 --- a/drivers/soc/qcom/Kconfig
@@ -17670,43 +16914,6 @@ index 14ff79a..3650964 100644
  obj-$(CONFIG_QCOM_CRM_V2) += crm-v2.o
  
  obj-$(CONFIG_QCOM_DCC_V2) += dcc_v2.o
-diff --git a/drivers/soc/qcom/adsp_sleepmon.c b/drivers/soc/qcom/adsp_sleepmon.c
-index 5f485bc..e6083b4 100644
---- a/drivers/soc/qcom/adsp_sleepmon.c
-+++ b/drivers/soc/qcom/adsp_sleepmon.c
-@@ -592,7 +592,7 @@ static int sleepmon_rpmsg_callback(struct rpmsg_device *dev, void *data,
- 		g_adspsleepmon.audio_stats.num_sessions = 0;
- 		g_adspsleepmon.audio_stats.num_lpi_sessions = 0;
- 
--		del_timer(&adspsleep_timer);
-+		timer_delete(&adspsleep_timer);
- 		g_adspsleepmon.timer_pending = false;
- 		g_adspsleepmon.accumulated_duration = 0;
- 		g_adspsleepmon.accumulated_resumes = 0;
-@@ -1421,7 +1421,7 @@ static int adspsleepmon_device_release(struct inode *inode, struct file *fp)
- 				mod_timer(&adspsleep_timer, jiffies + delay * HZ);
- 				g_adspsleepmon.timer_pending = true;
- 			} else if (g_adspsleepmon.timer_pending) {
--				del_timer(&adspsleep_timer);
-+				timer_delete(&adspsleep_timer);
- 				g_adspsleepmon.timer_pending = false;
- 				g_adspsleepmon.accumulated_duration = 0;
- 				g_adspsleepmon.accumulated_resumes = 0;
-@@ -1636,7 +1636,7 @@ static long adspsleepmon_device_ioctl(struct file *file,
- 			mod_timer(&adspsleep_timer, jiffies + delay * HZ);
- 			g_adspsleepmon.timer_pending = true;
- 		} else if (g_adspsleepmon.timer_pending) {
--			del_timer(&adspsleep_timer);
-+			timer_delete(&adspsleep_timer);
- 			g_adspsleepmon.timer_pending = false;
- 			g_adspsleepmon.accumulated_duration = 0;
- 			g_adspsleepmon.accumulated_resumes = 0;
-@@ -1963,4 +1963,5 @@ static struct platform_driver adspsleepmon = {
- 
- module_platform_driver(adspsleepmon);
- 
-+MODULE_DESCRIPTION("Qualcomm Technologies, Inc. ADSP Sleep Monitor Driver");
- MODULE_LICENSE("GPL");
 diff --git a/drivers/soc/qcom/cdsprm.c b/drivers/soc/qcom/cdsprm.c
 index 326c2e2..8bea426 100644
 --- a/drivers/soc/qcom/cdsprm.c
@@ -17746,15 +16953,6 @@ index 1acc434..74c09c4 100644
  
  #define NUM_CLUSTER_CPUS NR_CPUS
  
-diff --git a/drivers/soc/qcom/cpucp_log.c b/drivers/soc/qcom/cpucp_log.c
-index c46e833..e0f262e 100644
---- a/drivers/soc/qcom/cpucp_log.c
-+++ b/drivers/soc/qcom/cpucp_log.c
-@@ -709,3 +709,4 @@ static struct platform_driver cpucp_log_driver = {
- builtin_platform_driver(cpucp_log_driver);
- 
- MODULE_LICENSE("GPL");
-+MODULE_DESCRIPTION("Qualcomm Technologies, Inc. CPUCP logging driver");
 diff --git a/drivers/soc/qcom/crm.c b/drivers/soc/qcom/crm.c
 index 7d47df4..6b70afd 100644
 --- a/drivers/soc/qcom/crm.c
@@ -18111,21 +17309,6 @@ index 51ee70a..beb6e58 100644
  };
  
  static int __init qcom_llcc_init(void)
-diff --git a/drivers/soc/qcom/llcc_perfmon.c b/drivers/soc/qcom/llcc_perfmon.c
-index 058753f..9078899 100644
---- a/drivers/soc/qcom/llcc_perfmon.c
-+++ b/drivers/soc/qcom/llcc_perfmon.c
-@@ -2479,8 +2479,8 @@ static int llcc_perfmon_probe(struct platform_device *pdev)
- 	if (llcc_priv->version >= LLCC_VERSION_5)
- 		llcc_register_event_port(llcc_priv, &lcp_port_ops, EVENT_PORT_LCP);
- 
--	hrtimer_init(&llcc_priv->hrtimer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
--	llcc_priv->hrtimer.function = llcc_perfmon_timer_handler;
-+	hrtimer_setup(&llcc_priv->hrtimer, llcc_perfmon_timer_handler,
-+		      CLOCK_MONOTONIC, HRTIMER_MODE_REL);
- 	llcc_priv->expires = 0;
- 	llcc_priv->clock_enabled = false;
- 	offset = LLCC_COMMON_HW_INFO(llcc_priv->version);
 diff --git a/drivers/soc/qcom/mem-hooks.c b/drivers/soc/qcom/mem-hooks.c
 index faa7d88..08de430 100644
 --- a/drivers/soc/qcom/mem-hooks.c
@@ -18383,95 +17566,6 @@ index df59469..066678e 100644
  	}
  }
  
-diff --git a/drivers/soc/qcom/minidump_log.c b/drivers/soc/qcom/minidump_log.c
-index 99dc0c4..331fd48 100644
---- a/drivers/soc/qcom/minidump_log.c
-+++ b/drivers/soc/qcom/minidump_log.c
-@@ -16,6 +16,8 @@
- #include <linux/slab.h>
- #include <linux/thread_info.h>
- #include <soc/qcom/minidump.h>
-+#include <linux/elf.h>
-+#include "minidump_private.h"
- #include <asm/page.h>
- #include <asm/memory.h>
- #include <asm/sections.h>
-@@ -736,7 +738,7 @@ static void md_dump_cgroup_state(char *status, struct sched_entity *se_p,
- 		md_dump_task_info(task, status, curr);
- 		return;
- 	}
--	nr_running = my_q->nr_running;
-+	nr_running = my_q->nr_queued;
- 	md_dump_align();
- 	seq_buf_printf(md_runq_seq_buf, "%s: %d process is grouping\n",
- 				   status, nr_running);
-@@ -996,7 +998,7 @@ static void md_dump_runqueues(void)
- 			       cpu, rq->nr_running, cpu_curr(cpu)->pid);
- 		seq_buf_printf(md_runq_seq_buf,
- 			       "CFS has %d process\n",
--			       cfs->nr_running);
-+			       cfs->nr_queued);
- 		md_dump_cfs_rq(cfs, cpu_curr(cpu));
- 		seq_buf_printf(md_runq_seq_buf,
- 			       "RT has %d process\n",
-@@ -1361,21 +1363,16 @@ static int register_vmap_mem(const char *name, void *virual_addr, size_t dump_le
- 	return 0;
- }
- 
--struct module_sect_attr {
--	struct bin_attribute battr;
--	unsigned long address;
--};
--
- struct module_sect_attrs {
- 	struct attribute_group grp;
--	unsigned int nsections;
--	struct module_sect_attr attrs[];
-+	struct bin_attribute attrs[];
- };
- 
- static int md_module_process(struct module *mod)
- {
- 	int i;
- 	bool is_key_module = false;
-+	const struct bin_attribute *const *bin_attr;
- 	unsigned long sec_addr, base_addr;
- 	unsigned long dump_start, dump_end;
- 
-@@ -1394,12 +1391,17 @@ static int md_module_process(struct module *mod)
- 			dump_end = dump_start + mod->mem[MOD_DATA].size;
- 			if (((dump_end - dump_start) / PAGE_SIZE) <
- 				msm_minidump_get_available_region()) {
--				for (i = 0; i < mod->sect_attrs->nsections ; i++) {
--					sec_addr = mod->sect_attrs->attrs[i].address;
--					if (sec_addr >= dump_start && sec_addr < dump_end) {
--						seq_buf_printf(md_mod_info_seq_buf, ", %s: %lx",
--							mod->sect_attrs->attrs[i].battr.attr.name,
--									sec_addr);
-+				if (mod->sect_attrs && mod->sect_attrs->grp.bin_attrs) {
-+					for (bin_attr = mod->sect_attrs->grp.bin_attrs;
-+					     *bin_attr; bin_attr++) {
-+						sec_addr = (unsigned long)(*bin_attr)->private;
-+						if (sec_addr >= dump_start &&
-+						    sec_addr < dump_end) {
-+							seq_buf_printf(md_mod_info_seq_buf,
-+								       ", %s: %lx",
-+								       (*bin_attr)->attr.name,
-+								       sec_addr);
-+						}
- 					}
- 				}
- 				register_vmap_mem(mod->name, (void *)dump_start,
-diff --git a/drivers/soc/qcom/minidump_memory.c b/drivers/soc/qcom/minidump_memory.c
-index 73199bf..b0bc9d5 100644
---- a/drivers/soc/qcom/minidump_memory.c
-+++ b/drivers/soc/qcom/minidump_memory.c
-@@ -1524,4 +1524,4 @@ int md_minidump_memory_init(void)
- 	return error;
- }
- 
--MODULE_IMPORT_NS(DMA_BUF);
-+MODULE_IMPORT_NS("DMA_BUF");
 diff --git a/drivers/soc/qcom/modules.bzl b/drivers/soc/qcom/modules.bzl
 index 2f046fb..524cfaf 100644
 --- a/drivers/soc/qcom/modules.bzl
@@ -18674,17 +17768,6 @@ index 19fefc6..0a410a0 100644
  }
  
  static inline bool is_mpam_available(void)
-diff --git a/drivers/soc/qcom/msm_minidump.c b/drivers/soc/qcom/msm_minidump.c
-index ad21ac3..fdda427 100644
---- a/drivers/soc/qcom/msm_minidump.c
-+++ b/drivers/soc/qcom/msm_minidump.c
-@@ -443,5 +443,5 @@ int msm_minidump_driver_probe(const struct md_init_data *data)
- EXPORT_SYMBOL_GPL(msm_minidump_driver_probe);
- 
- MODULE_DESCRIPTION("MSM Mini Dump Driver");
--MODULE_IMPORT_NS(MINIDUMP);
-+MODULE_IMPORT_NS("MINIDUMP");
- MODULE_LICENSE("GPL");
 diff --git a/drivers/soc/qcom/msm_performance.c b/drivers/soc/qcom/msm_performance.c
 index 4d8bdd6..ac20817 100644
 --- a/drivers/soc/qcom/msm_performance.c
@@ -18783,19 +17866,6 @@ index 87ec8e9..dcac9ca 100644
  	.driver = {
  		.name = "qcom_stats",
  		.of_match_table = qcom_stats_table,
-diff --git a/drivers/soc/qcom/qcom_va_minidump.c b/drivers/soc/qcom/qcom_va_minidump.c
-index 7a34b19..f7994c6 100644
---- a/drivers/soc/qcom/qcom_va_minidump.c
-+++ b/drivers/soc/qcom/qcom_va_minidump.c
-@@ -797,7 +797,7 @@ static int qcom_va_md_driver_probe(struct platform_device *pdev)
- 		return -ENOMEM;
- 
- 	for (i = 0; i < count; i++)
--		pages[i] = nth_page(page, i);
-+		pages[i] = page + i;
- 
- 	vaddr = vmap(pages, count, VM_DMA_COHERENT, pgprot_dmacoherent(PAGE_KERNEL));
- 	kfree(pages);
 diff --git a/drivers/soc/qcom/qcom_wdt_core.c b/drivers/soc/qcom/qcom_wdt_core.c
 index 027e10c..e0b27e7 100644
 --- a/drivers/soc/qcom/qcom_wdt_core.c
@@ -18961,46 +18031,6 @@ index f340fd8..6779a17 100644
  {
  
  }
-diff --git a/drivers/soc/qcom/qti_battery_debug.c b/drivers/soc/qcom/qti_battery_debug.c
-index 014e3f2..334cdb7 100644
---- a/drivers/soc/qcom/qti_battery_debug.c
-+++ b/drivers/soc/qcom/qti_battery_debug.c
-@@ -660,7 +660,7 @@ static int get_qbg_context_write(void *data, u64 val)
- }
- 
- static ssize_t qbg_blob_write(struct file *filp, struct kobject *kobj,
--				    struct bin_attribute *attr, char *buf,
-+				    const struct bin_attribute *attr, char *buf,
- 				    loff_t pos, size_t count)
- {
- 	int rc;
-@@ -675,7 +675,7 @@ static ssize_t qbg_blob_write(struct file *filp, struct kobject *kobj,
- }
- 
- static ssize_t qbg_blob_read(struct file *filp, struct kobject *kobj,
--				      struct bin_attribute *attr, char *buf,
-+				      const struct bin_attribute *attr, char *buf,
- 				      loff_t pos, size_t count)
- {
- 	struct device *dev = kobj_to_dev(kobj);
-@@ -685,7 +685,7 @@ static ssize_t qbg_blob_read(struct file *filp, struct kobject *kobj,
- 				       bd->qbg_blob.size);
- }
- 
--static struct bin_attribute qbg_blob = {
-+static const struct bin_attribute qbg_blob = {
- 	.attr = {
- 		.name = "qbg_context",
- 		.mode = 0600,
-@@ -722,7 +722,7 @@ static struct attribute *battery_dbg_attrs[] = {
- 	NULL,
- };
- 
--static struct bin_attribute *battery_dbg_bin_attrs[] = {
-+static const struct bin_attribute *const battery_dbg_bin_attrs[] = {
- 	&qbg_blob,
- 	NULL,
- };
 diff --git a/drivers/soc/qcom/rpm_master_stat.c b/drivers/soc/qcom/rpm_master_stat.c
 index e0e6de5..0dbaa54 100644
 --- a/drivers/soc/qcom/rpm_master_stat.c
@@ -19105,47 +18135,6 @@ index 49bba3b..4b0a1af 100644
  
  #define MAX_QMP_MSG_SIZE	96
  #define MODE_AOSS		0xaa
-diff --git a/drivers/soc/qcom/sysmon_subsystem_stats.c b/drivers/soc/qcom/sysmon_subsystem_stats.c
-index 8e2d82a..1262518 100644
---- a/drivers/soc/qcom/sysmon_subsystem_stats.c
-+++ b/drivers/soc/qcom/sysmon_subsystem_stats.c
-@@ -886,7 +886,7 @@ int sysmon_stats_query_hvx_utlization(u32 *hvx_util)
- }
- EXPORT_SYMBOL_GPL(sysmon_stats_query_hvx_utlization);
- 
--int copy_powerstats(struct sysmon_smem_power_stats *out_ptr, enum dsp_id_t dsp_id)
-+static int copy_powerstats(struct sysmon_smem_power_stats *out_ptr, enum dsp_id_t dsp_id)
- {
- 	const struct sysmon_smem_power_stats_extended *in_ptr = NULL;
- 	int ver = 0;
-@@ -1204,7 +1204,7 @@ EXPORT_SYMBOL_GPL(sysmon_stats_query_q6_votes);
- /*Checks for DSP power collapse and resets the q6 average
-  *load to zero if dsp is power collapsed.
-  */
--u32 sysmon_read_q6_load(enum dsp_id_t dsp_id)
-+static u32 sysmon_read_q6_load(enum dsp_id_t dsp_id)
- {
- 	struct sysmon_smem_q6_load_stats sysmon_q6_load;
- 	u64 last_q6load_update_at = 0;
-diff --git a/drivers/soc/qcom/wear_config.c b/drivers/soc/qcom/wear_config.c
-index a1e28e7..c9a23fc 100644
---- a/drivers/soc/qcom/wear_config.c
-+++ b/drivers/soc/qcom/wear_config.c
-@@ -150,13 +150,11 @@ static int wear_config_probe(struct platform_device *pdev)
- 	return 0;
- }
- 
--static int wear_config_remove(struct platform_device *pdev)
-+static void wear_config_remove(struct platform_device *pdev)
- {
- 	mutex_lock(&wear_config_lock);
- 	wear_config_dev = NULL;
- 	mutex_unlock(&wear_config_lock);
--
--	return 0;
- }
- 
- static const struct of_device_id wear_config_of_match[] = {
 diff --git a/drivers/spi/q2spi-msm-geni.c b/drivers/spi/q2spi-msm-geni.c
 index 2f76fb9..f9b622f 100644
 --- a/drivers/spi/q2spi-msm-geni.c
@@ -21143,19 +20132,6 @@ index 66652ea..50f47a8 100644
  	mutex_init(&pd->swap_lock);
  	mutex_init(&pd->svid_handler_lock);
  
-diff --git a/drivers/usb/phy/phy-generic.c b/drivers/usb/phy/phy-generic.c
-index e7d50e0..3c880cd 100644
---- a/drivers/usb/phy/phy-generic.c
-+++ b/drivers/usb/phy/phy-generic.c
-@@ -345,7 +345,7 @@ MODULE_DEVICE_TABLE(of, nop_xceiv_dt_ids);
- 
- static struct platform_driver usb_phy_generic_driver = {
- 	.probe		= usb_phy_generic_probe,
--	.remove_new	= usb_phy_generic_remove,
-+	.remove	= usb_phy_generic_remove,
- 	.driver		= {
- 		.name	= "usb_phy_generic",
- 		.of_match_table = nop_xceiv_dt_ids,
 diff --git a/drivers/usb/typec/ucsi/ucsi_qti_glink.c b/drivers/usb/typec/ucsi/ucsi_qti_glink.c
 index 9691c20..a8b8237 100644
 --- a/drivers/usb/typec/ucsi/ucsi_qti_glink.c
@@ -21525,19 +20501,6 @@ index c756746..28ad79e 100644
 +MODULE_IMPORT_NS("MINIDUMP");
  MODULE_LICENSE("GPL");
 +MODULE_DESCRIPTION("Qualcomm Technologies, Inc. MSM Sysstats driver");
-diff --git a/kernel/rcu/rcutorture.c b/kernel/rcu/rcutorture.c
-index 553400a..fb98e35 100644
---- a/kernel/rcu/rcutorture.c
-+++ b/kernel/rcu/rcutorture.c
-@@ -2134,7 +2134,7 @@ rcu_torture_reader(void *arg)
- 		stutter_wait("rcu_torture_reader");
- 	} while (!torture_must_stop());
- 	if (irqreader && cur_ops->irq_capable) {
--		del_timer_sync(&t);
-+		timer_delete_sync(&t);
- 		destroy_timer_on_stack(&t);
- 	}
- 	tick_dep_clear_task(current, TICK_DEP_BIT_RCU);
 diff --git a/kernel/sched/walt/core_ctl.c b/kernel/sched/walt/core_ctl.c
 index 7df24fd..ec2747b 100644
 --- a/kernel/sched/walt/core_ctl.c
@@ -22302,10 +21265,10 @@ index bf1bb6f..1947a19 100644
 +    # kp6 system_dlkm already provides upstream 6.18 zsmalloc.ko.
 +    pass
 diff --git a/modules-lists/modules.list.msm.pineapple b/modules-lists/modules.list.msm.pineapple
-index a695ed8..1e01675 100644
+index a695ed8..0ca704f 100644
 --- a/modules-lists/modules.list.msm.pineapple
 +++ b/modules-lists/modules.list.msm.pineapple
-@@ -1,74 +1,91 @@
+@@ -1,74 +1,85 @@
  # SPDX-License-Identifier: GPL-2.0-only
 -# Copyright (c) 2023, Qualcomm Innovation Center, Inc. All rights reserved.
 -qcom_wdt_core.ko
@@ -22322,11 +21285,11 @@ index a695ed8..1e01675 100644
 -qcom-pdc.ko
 -qcom-scm.ko
 -qcom_iommu_util.ko
+-iommu-logger.ko
+-qcom_dma_heaps.ko
 +# Copyright (c) 2023-2024, Qualcomm Innovation Center, Inc. All rights reserved.
 +arm_smmu.ko
 +gic_intr_routing.ko
- iommu-logger.ko
--qcom_dma_heaps.ko
 +phy-qcom-ufs.ko
 +phy-qcom-ufs-qmp-v4-pineapple.ko
  llcc-qcom.ko
@@ -22338,10 +21301,8 @@ index a695ed8..1e01675 100644
 -secure_buffer.ko
 -arm_smmu.ko
 -debug_symbol.ko
+-minidump.ko
 +qcom-pdc.ko
-+dcc_v2.ko
- minidump.ko
-+memory_dump_v2.ko
  pinctrl-msm.ko
  pinctrl-pineapple.ko
 -sched-walt.ko
@@ -22370,7 +21331,6 @@ index a695ed8..1e01675 100644
 +qcom-spmi-pmic.ko
 +nvmem_qcom-spmi-sdam.ko
 +rtc-pm8xxx.ko
-+pmic-pon-log.ko
 +gcc-pineapple.ko
 +gpucc-pineapple.ko
 +secure_buffer.ko
@@ -22405,25 +21365,24 @@ index a695ed8..1e01675 100644
 -crm.ko
 -phy-qcom-ufs.ko
 -phy-qcom-ufs-qmp-v4-pineapple.ko
--qcom_ice.ko
--ufs-qcom.ko
++qnoc-pineapple.ko
++qcom_hwspinlock.ko
++qrtr.ko
++qcom_aoss.ko
++msm_qmp.ko
++ufshcd-crypto-qti.ko
+ qcom_ice.ko
+ ufs-qcom.ko
 -regmap-spmi.ko
 -spmi-pmic-arb.ko
 -qcom-spmi-pmic.ko
-+qnoc-pineapple.ko
- qcom_ipc_logging.ko
- qcom_hwspinlock.ko
+-qcom_ipc_logging.ko
+-qcom_hwspinlock.ko
 -qcom-ipcc.ko
 -nvmem_qcom-spmi-sdam.ko
 -qcom-reboot-reason.ko
 -smem.ko
 -socinfo.ko
-+qrtr.ko
-+qcom_aoss.ko
-+msm_qmp.ko
-+ufshcd-crypto-qti.ko
-+qcom_ice.ko
-+ufs-qcom.ko
  gh_arm_drv.ko
  gh_dbl.ko
 +gh_mem_notifier.ko

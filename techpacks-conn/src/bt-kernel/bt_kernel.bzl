@@ -63,9 +63,7 @@ def define_target_variant_modules(target, variant, modules, config_options = [])
             "//build/qcom_build_extensions:qtisocrepo_true": [
               "//soc-repo:all_headers",
               "//soc-repo:{}/drivers/remoteproc/rproc_qcom_common".format(kernel_build),
-              "//soc-repo:{}/kernel/trace/qcom_ipc_logging".format(kernel_build),
               "//soc-repo:{}/drivers/soc/qcom/qcom_aoss".format(kernel_build),
-              "//soc-repo:{}/drivers/slimbus/slimbus".format(kernel_build),
               "//soc-repo:{}/drivers/pinctrl/qcom/pinctrl-msm".format(kernel_build),
             ],
             "//build/qcom_build_extensions:qtisocrepo_false": ["//msm-kernel:all_headers"],

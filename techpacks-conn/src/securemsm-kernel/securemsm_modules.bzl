@@ -138,7 +138,7 @@ register_securemsm_module(
         "hdcp1_ops.h",
         "hdcp2p2.h",
     ],
-    deps = [":hdcp_qseecom_dlkm", "%b_smcinvoke_dlkm", "%b_qseecom_dlkm"],
+    deps = [":hdcp_qseecom_dlkm", "%b_smcinvoke_dlkm"] + (["%b_qseecom_dlkm"] if QSEECOM_ENABLED else []),
     srcs = ["config/sec-kernel_defconfig.h"],
     copts = [
         "-include",
