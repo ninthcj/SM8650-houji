@@ -1,0 +1,74 @@
+diff --git a/common_sources.bzl b/common_sources.bzl
+index da9e505..702a383 100644
+--- a/common_sources.bzl
++++ b/common_sources.bzl
+@@ -110,6 +110,7 @@ COPY_FILES = [
+     "net/wireless/Kconfig",
+     "net/wireless/Makefile",
+     "net/wireless/mesh.c",
++    "net/wireless/michael-mic.c",
+     "net/wireless/mlme.c",
+     "net/wireless/nl80211.c",
+     "net/wireless/nl80211.h",
+@@ -195,8 +196,6 @@ COPY_FILES = [
+     "net/mac80211/mesh_plink.c",
+     "net/mac80211/mesh_ps.c",
+     "net/mac80211/mesh_sync.c",
+-    "net/mac80211/michael.c",
+-    "net/mac80211/michael.h",
+     "net/mac80211/mlme.c",
+     "net/mac80211/nan.c",
+     "net/mac80211/ocb.c",
+diff --git a/drivers/tty/serial/msm_geni_serial.c b/drivers/tty/serial/msm_geni_serial.c
+index 4df0014..f313ab5 100644
+--- a/drivers/tty/serial/msm_geni_serial.c
++++ b/drivers/tty/serial/msm_geni_serial.c
+@@ -62,7 +62,9 @@ static bool con_enabled = IS_ENABLED(CONFIG_SERIAL_MSM_GENI_CONSOLE_DEFAULT_ENAB
+ #define M_FW_ERR_STATUS			(0x628)
+ #define M_GP_LENGTH			(0x910)
+ #define S_GP_LENGTH			(0x914)
++#ifndef SE_HW_PARAM_2
+ #define SE_HW_PARAM_2			(0xE2C)
++#endif
+ #define SE_DMA_DEBUG_REG0		(0xE40)
+ #define SE_DMA_IF_EN			(0x004)
+ #define SE_GENI_GENERAL_CFG		(0x10)
+diff --git a/include/linux/qcom-geni-se-common.h b/include/linux/qcom-geni-se-common.h
+index de4502e..fbd7186 100644
+--- a/include/linux/qcom-geni-se-common.h
++++ b/include/linux/qcom-geni-se-common.h
+@@ -100,7 +100,9 @@ if (print) { \
+ #define SE_DMA_RX_IRQ_EN_CLR	(0xD50)
+ 
+ #define TX_GENI_CANCEL_IRQ		(BIT(14))
++#ifndef SE_HW_PARAM_2
+ #define SE_HW_PARAM_2                   (0xE2C)
++#endif
+ /* DMA DEBUG Register fields */
+ #define DMA_TX_ACTIVE			(BIT(0))
+ #define DMA_RX_ACTIVE			(BIT(1))
+diff --git a/net/mac80211/modules.bzl b/net/mac80211/modules.bzl
+index 06df508..8a37d96 100644
+--- a/net/mac80211/modules.bzl
++++ b/net/mac80211/modules.bzl
+@@ -41,8 +41,6 @@ def register_modules(registry):
+             "net/mac80211/link.c",
+             "net/mac80211/main.c",
+             "net/mac80211/mesh.h",
+-            "net/mac80211/michael.c",
+-            "net/mac80211/michael.h",
+             "net/mac80211/mlme.c",
+             "net/mac80211/nan.c",
+             "net/mac80211/ocb.c",
+diff --git a/net/wireless/modules.bzl b/net/wireless/modules.bzl
+index 675d49b..69b97ae 100644
+--- a/net/wireless/modules.bzl
++++ b/net/wireless/modules.bzl
+@@ -13,6 +13,7 @@ def register_modules(registry):
+             "net/wireless/ethtool.c",
+             "net/wireless/ibss.c",
+             "net/wireless/mesh.c",
++            "net/wireless/michael-mic.c",
+             "net/wireless/mlme.c",
+             "net/wireless/nl80211.c",
+             "net/wireless/nl80211.h",

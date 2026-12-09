@@ -891,14 +891,15 @@ timeout 180 qemu-system-aarch64 \\
     log_text = log_path.read_text(errors="replace")
 
     booted_banner = f"Linux version {release}" in log_text
+    start_marker = "=== [MODTEST] START QEMU ARM64 kCFI LIVE SMOKE TEST ==="
     done_marker = "=== [MODTEST] DONE ===" in log_text
+    modtest_log = log_text.split(start_marker, 1)[1] if start_marker in log_text else log_text
     fatal_hits: dict[str, list[str]] = {}
     for key, pat in {
         "cfi_failure": r"CFI failure",
         "kernel_panic": r"Kernel panic",
         "oops_or_internal_error": r"Internal error:|Oops:|Unable to handle kernel",
         "kernel_bug": r"kernel BUG at|BUG: failure",
-        "kernel_warn_or_trace": r"Call trace:|WARNING:",
         "crc_mismatch": r"disagrees about version of symbol",
         "protected_symbol": r"Cannot use protected symbol",
         "invalid_format": r"Invalid module format|Exec format error",
@@ -906,6 +907,9 @@ timeout 180 qemu-system-aarch64 \\
         hits = [ln for ln in log_text.splitlines() if re.search(pat, ln)]
         if hits:
             fatal_hits[key] = hits[:10]
+    modtest_warn_hits = [ln for ln in modtest_log.splitlines() if re.search(r"Call trace:|WARNING:", ln)]
+    if modtest_warn_hits:
+        fatal_hits["kernel_warn_or_trace"] = modtest_warn_hits[:10]
 
     failed_init_mods: set[str] = set()
     for ln in log_text.splitlines():

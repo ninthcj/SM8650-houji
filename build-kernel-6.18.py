@@ -32,11 +32,11 @@ KERNEL_DIR = Path(__file__).resolve().parent
 REPO_ROOT = KERNEL_DIR
 PROJECT_ROOT = REPO_ROOT.parent
 
-AOSP_BASE = "https://android.googlesource.com"
-CLO_BASE = "https://git.codelinaro.org/clo/la"
+AOSP_BASE = os.environ.get("AOSP_BASE", "https://android.googlesource.com").rstrip("/")
+CLO_BASE = os.environ.get("CLO_BASE", "https://git.codelinaro.org/clo/la").rstrip("/")
 
 KP6_ROLLING_REPOS: tuple[tuple[str, str, str], ...] = (
-    ("common", f"{AOSP_BASE}/kernel/common", "android17-6.18"),
+    ("common", f"{AOSP_BASE}/kernel/common", "android17-6.18-lts"),
     ("build/kernel", f"{AOSP_BASE}/kernel/build", "main-kernel-2026"),
     ("build/bazel_common_rules", f"{CLO_BASE}/kernel_platform/build/bazel_common_rules.git", "ks-kernel.lnx.5.0.r44-rel"),
     ("soc-repo", f"{CLO_BASE}/kernel/qcom.git", "kernel.lnx.6.12.r69-rel"),
@@ -239,6 +239,13 @@ def ensure_workspace_patched(kp6_dir: Path) -> None:
             raise RuntimeError(f"soc-repo has unexpected partial modifications before patching:\n{status}")
         run(["git", "-C", str(soc), "apply", "--whitespace=nowarn", str(patch_dir / "0001-houji-sm8650-soc-repo-purified-6.18.patch")])
         print("Applied 0001-houji-sm8650-soc-repo-purified-6.18.patch onto soc-repo.")
+
+    _apply_patch_idempotent(
+        soc,
+        soc / "net/wireless/modules.bzl",
+        "net/wireless/michael-mic.c",
+        patch_dir / "0005-soc-repo-6.18.67-lts-mac80211-michael-mic-and-geni.patch",
+    )
 
     untracked_dir = patch_dir / "untracked"
     for src in sorted(untracked_dir.rglob("*")):
@@ -741,7 +748,8 @@ def main() -> int:
     parser.add_argument("--bazel-cache", type=Path, default=None, help="Bazel output cache root")
     parser.add_argument("--staged-dir", type=Path, default=REPO_ROOT / "out-6.18/staged-modules", help="Staged output dir")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 8, help="Parallel Bazel/fetch jobs")
-    parser.add_argument("--sync-kp6", action="store_true", help="Sync rolling AOSP common-android17-6.18 + Qualcomm KP6 repos before building")
+    parser.add_argument("--sync-kp6", action="store_true", help="Sync rolling AOSP common-android17-6.18-lts + Qualcomm KP6 repos before building")
+    parser.add_argument("--sync-common", action="store_true", help="Incrementally sync only common/ to latest android17-6.18-lts before building")
     parser.add_argument("--wire-only", action="store_true", help="Only apply workspace patches and create symlinks")
     parser.add_argument("--stage-only", action="store_true", help="Skip Bazel build and restage/verify existing outputs")
     args = parser.parse_args()
@@ -758,6 +766,9 @@ def main() -> int:
 
     if args.sync_kp6:
         sync_kp6(kp6_dir, rom_dir, args.jobs)
+    elif args.sync_common:
+        rel, url, ref = KP6_ROLLING_REPOS[0]
+        print(f"  [{rel}] {_sync_rolling_git_repo(kp6_dir / rel, url, ref)}", flush=True)
     ensure_workspace_patched(kp6_dir)
     wire_symlinks(kp6_dir, force_rewire=args.wire_only)
     if args.wire_only:
