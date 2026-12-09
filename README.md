@@ -8,7 +8,7 @@
 
 | Branch | Kernel Baseline | Vendor Modules & DT | Status |
 | :--- | :--- | :--- | :--- |
-| **[`6.18`](../../tree/6.18)** *(Default)* | Pure **GKI 2.0 Linux `6.18.39`** (`android17-6.18`, **`0` patches to `kernel/common`**, rootless) | **Full out-of-tree DDK sources** (`300` purified `.ko` + `49` `system_dlkm`, `sched-walt.ko`, `133`-file single-pass `6.18` DT/DTBO, 6-gate + QEMU `kCFI`) | Active mainline |
+| **[`6.18`](../../tree/6.18)** *(Default)* | Pure **GKI 2.0 Linux `6.18.67`** (`android17-6.18-lts`, **`0` patches to `kernel/common`**, rootless) | **Full out-of-tree DDK sources** (`300` purified `.ko` + `49` `system_dlkm`, `sched-walt.ko`, `133`-file single-pass `6.18` DT/DTBO, 6-gate + QEMU `kCFI`) | Active mainline |
 | **[`6.12`](../../tree/6.12)** | Pure **GKI 2.0 Linux `6.12.81`** (`android16-6.12`, **`0` patches to `kernel/common`**) | Full out-of-tree DDK sources (`322` purified `.ko` + `54` `system_dlkm`, single-pass `6.12` DT/DTBO, 5-gate + QEMU `kCFI`) | Verified stable |
 | **[`6.1`](../../tree/6.1)** | `android14-6.1` LTS (`6.1.182`, single DRM CWB revert) | Prebuilt `OS3.0.307.0` stock vendor DLKM (`654` `.ko`, `73` Ring-0 modules blocklisted) | Maintained LTS |
 
@@ -17,7 +17,7 @@
 ## Highlights (`6.18` Pure GKI 2.0 Branch)
 
 - **Zero Modifications to Upstream Google `kernel/common`**:
-  - Runs strictly against unmodified Google GKI 2.0 `android17-6.18` (`f2cb2a697d859f06dfce050650b418e904f98ff7`, `6.18.39-android17-6-gf2cb2a697d85-4k`, `KMI_GENERATION=6`, `CLANG_VERSION=r596125`, `RUSTC_VERSION=1.91.1.p4`, full **`CONFIG_AUTOFDO_CLANG=y`** + **`CONFIG_ARM64_BTI_KERNEL=y`** + strict **`CONFIG_CFI=y`** + `FORTIFY_SOURCE` + `UBSAN_BOUNDS`).
+  - Runs strictly against unmodified Google GKI 2.0 `android17-6.18-lts` (verified on `3a182c7628ca`, `6.18.67-android17-6-g3a182c7628ca-4k`, `KMI_GENERATION=6`, `CLANG_VERSION=r596125`, `RUSTC_VERSION=1.91.1.p4`, full **`CONFIG_AUTOFDO_CLANG=y`** + **`CONFIG_ARM64_BTI_KERNEL=y`** + strict **`CONFIG_CFI=y`** + `FORTIFY_SOURCE` + `UBSAN_BOUNDS`).
   - Orthogonal SoC platform enablement, Linux `6.13..6.18` driver API migrations, `sched-walt` vendor-hook updates (**including `android_vh_rust_binder_{set,restore}_priority` VIP/low-latency inheritance for Android 17 `Rust Binder`**), **64KB SMMU Stage-1 Contiguous PTEs (`CONFIG_IOMMU_IO_PGTABLE_CONTIG_HINT=y`)**, **Best-Fit CMA (`CONFIG_CMA_BEST_FIT=y` + `mem-hooks.c` exact-fit fix)**, Kleaf `genrule` patching of `qcom-pm8008`, and the `qcom_arm_lpae_unmap_pages()` `iommu_iotlb_gather_add_range()` SMMU IOTLB invalidation fix live cleanly under `patches-soc-repo/`.
 - **Purified Full Out-of-Tree Source Stack**:
   - **10 Multimedia & DSP Techpacks** (`techpacks-mm/src/`: `camera-kernel`, `display-drivers`, `dsp-kernel`, `eva-kernel`, `graphics-kernel`, `mm-drivers`, `mmrm-driver`, `mm-sys-kernel`, `synx-kernel`, `video-driver`).
@@ -52,11 +52,12 @@ houji/
 └── keys/           # Shared offline AVB/signing keys (never committed)
 ```
 
-### 1. Sync `common-android17-6.18` + `soc-repo`, build purified GKI 2.0 `6.18.39` + OOT `.ko` & DTBs
+### 1. Sync `android17-6.18-lts` + `soc-repo`, build purified GKI 2.0 `6.18.67` + OOT `.ko` & DTBs
 
 ```bash
-# Sync AOSP common-android17-6.18 + Qualcomm soc-repo (first run only: pass --sync-kp6),
-# verify common/ 0 dirty, apply soc-repo patches, compile 300 purified vendor .ko + GKI system_dlkm + Image,
+# First run: pass --sync-kp6 to fetch AOSP android17-6.18-lts + Qualcomm soc-repo
+# (subsequent LTS bumps only need --sync-common; optional AOSP_BASE / CLO_BASE env vars override mirrors),
+# verify common/ 0 dirty, apply soc-repo patches (0001..0005), compile 300 purified vendor .ko + GKI system_dlkm + Image,
 # and audit all ELF KMI CRCs & protected ABI symbols:
 python3 -B ./build-kernel-6.18.py --sync-kp6 --kp6-dir ./kp6 --staged-dir ./out-6.18/staged-modules
 

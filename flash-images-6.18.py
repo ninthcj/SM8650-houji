@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Portable one-command flasher for verified Pure GKI 6.18.39 rootless image bundles."""
+"""Portable one-command flasher for verified Pure GKI 6.18 rootless image bundles."""
 
 from __future__ import annotations
 
@@ -98,7 +98,14 @@ def flash_part(fb_bin: str, serial: str | None, part: str, img: Path) -> None:
     for bad in FORBIDDEN_SUBSTRINGS:
         assert bad not in part, f"Refusing protected partition: {part}"
     print(f"[FLASH] {part} <- {img.name}...", flush=True)
-    p = fb_cmd(fb_bin, serial, "flash", part, str(img), timeout=180)
+    try:
+        p = fb_cmd(fb_bin, serial, "flash", part, str(img), timeout=180)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(
+            f"Timed out flashing {part} after 180s. On Xiaomi ABL bootloader over Linux xHCI, "
+            "USB endpoints can wedge before writing: replug the USB cable (prefer a USB 2.0 / native SoC port) "
+            "or use default fastbootd-first mode without --abl-physical."
+        ) from exc
     out = p.stdout + "\n" + p.stderr
     if p.returncode != 0 or not any(f"Writing '{part}'" in ln and "OKAY" in ln for ln in out.splitlines()):
         raise RuntimeError(f"Failed flashing {part}:\n{out}")
@@ -133,6 +140,7 @@ def main() -> int:
     parser.add_argument("--images-dir", type=Path, default=DEFAULT_IMAGES_DIR, help="Directory containing SHA256SUMS and the 9 assembled .img files")
     parser.add_argument("-s", "--serial", default=os.environ.get("ANDROID_SERIAL"), help="Target device serial (defaults to ANDROID_SERIAL or single connected device)")
     parser.add_argument("--slot", choices=["a", "b"], default=None, help="Require specific active slot ('a' or 'b'); defaults to current active slot")
+    parser.add_argument("--abl-physical", action="store_true", help="Flash physical partitions in ABL bootloader before entering fastbootd (legacy two-phase mode; default flashes all partitions in fastbootd to avoid Xiaomi ABL Linux xHCI USB hangs)")
     parser.add_argument("--verify-only", action="store_true", help="Verify image SHA-256 digests without touching any connected device")
     args = parser.parse_args()
 
@@ -147,37 +155,67 @@ def main() -> int:
 
     subprocess.run([adb_bin, "start-server"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     adb_up = subprocess.run([adb_bin, *serial_args(args.serial), "get-state"], capture_output=True, text=True).returncode == 0
-    if adb_up:
-        print("[2/4] Rebooting device via ADB -> bootloader...", flush=True)
-        subprocess.run([adb_bin, *serial_args(args.serial), "reboot", "bootloader"], check=True)
-        time.sleep(4.5)
-    elif has_fastboot(fb_bin, args.serial) and fb_getvar(fb_bin, args.serial, "is-userspace") == "yes":
-        print("[2/4] Rebooting fastbootd -> bootloader...", flush=True)
-        fb_cmd(fb_bin, args.serial, "reboot", "bootloader", timeout=30)
-        time.sleep(4.5)
 
-    wait_fb_mode(fb_bin, args.serial, "no", timeout_s=60)
-    slot = fb_getvar(fb_bin, args.serial, "current-slot").lstrip("_")
-    if slot not in ("a", "b"):
-        raise RuntimeError(f"Could not determine active slot (got {slot!r})")
-    if args.slot and slot != args.slot:
-        raise RuntimeError(f"Expected active slot _{args.slot}, got _{slot}")
+    if not args.abl_physical:
+        if adb_up:
+            print("[2/4] Rebooting device via ADB -> fastbootd (Linux USB gadget)...", flush=True)
+            subprocess.run([adb_bin, *serial_args(args.serial), "reboot", "fastboot"], check=True)
+            time.sleep(4.5)
+        elif has_fastboot(fb_bin, args.serial) and fb_getvar(fb_bin, args.serial, "is-userspace") != "yes":
+            print("[2/4] Rebooting ABL bootloader -> fastbootd...", flush=True)
+            p_rf = fb_cmd(fb_bin, args.serial, "reboot", "fastboot", timeout=60)
+            if p_rf.returncode != 0:
+                raise RuntimeError(f"Failed rebooting to fastbootd:\n{p_rf.stdout}\n{p_rf.stderr}")
+            time.sleep(3.0)
 
-    fb_cmd(fb_bin, args.serial, "set_active", slot, timeout=30)
-    print(f"[3/4] Flashing physical partitions to active slot _{slot}...", flush=True)
-    for base_part, fname in PHYSICAL_IMAGES:
-        flash_part(fb_bin, args.serial, f"{base_part}_{slot}", images_dir / fname)
+        wait_fb_mode(fb_bin, args.serial, "yes", timeout_s=90)
+        slot = fb_getvar(fb_bin, args.serial, "current-slot").lstrip("_")
+        if slot not in ("a", "b"):
+            raise RuntimeError(f"Could not determine active slot (got {slot!r})")
+        if args.slot and slot != args.slot:
+            raise RuntimeError(f"Expected active slot _{args.slot}, got _{slot}")
 
-    print(f"[4/4] Entering fastbootd for logical DLKM partitions on slot _{slot}...", flush=True)
-    p_rf = fb_cmd(fb_bin, args.serial, "reboot", "fastboot", timeout=90)
-    if p_rf.returncode != 0:
-        raise RuntimeError(f"Failed rebooting to fastbootd:\n{p_rf.stdout}\n{p_rf.stderr}")
-    time.sleep(2.0)
-    wait_fb_mode(fb_bin, args.serial, "yes", timeout_s=90)
-    for base_part, fname in LOGICAL_IMAGES:
-        flash_part(fb_bin, args.serial, f"{base_part}_{slot}", images_dir / fname)
+        fb_cmd(fb_bin, args.serial, "set_active", slot, timeout=30)
+        print(f"[3/4] Flashing physical + logical partitions in fastbootd to active slot _{slot}...", flush=True)
+        for base_part, fname in PHYSICAL_IMAGES:
+            if base_part in ("vbmeta_system", "vbmeta"):
+                continue
+            flash_part(fb_bin, args.serial, f"{base_part}_{slot}", images_dir / fname)
+        for base_part, fname in LOGICAL_IMAGES:
+            flash_part(fb_bin, args.serial, f"{base_part}_{slot}", images_dir / fname)
+        print("[4/4] All partitions flashed cleanly via fastbootd.", flush=True)
+    else:
+        if adb_up:
+            print("[2/4] Rebooting device via ADB -> bootloader...", flush=True)
+            subprocess.run([adb_bin, *serial_args(args.serial), "reboot", "bootloader"], check=True)
+            time.sleep(4.5)
+        elif has_fastboot(fb_bin, args.serial) and fb_getvar(fb_bin, args.serial, "is-userspace") == "yes":
+            print("[2/4] Rebooting fastbootd -> bootloader...", flush=True)
+            fb_cmd(fb_bin, args.serial, "reboot", "bootloader", timeout=30)
+            time.sleep(4.5)
 
-    print("[DONE] Rebooting to Pure GKI 6.18.39 rootless system...", flush=True)
+        wait_fb_mode(fb_bin, args.serial, "no", timeout_s=60)
+        slot = fb_getvar(fb_bin, args.serial, "current-slot").lstrip("_")
+        if slot not in ("a", "b"):
+            raise RuntimeError(f"Could not determine active slot (got {slot!r})")
+        if args.slot and slot != args.slot:
+            raise RuntimeError(f"Expected active slot _{args.slot}, got _{slot}")
+
+        fb_cmd(fb_bin, args.serial, "set_active", slot, timeout=30)
+        print(f"[3/4] Flashing physical partitions to active slot _{slot}...", flush=True)
+        for base_part, fname in PHYSICAL_IMAGES:
+            flash_part(fb_bin, args.serial, f"{base_part}_{slot}", images_dir / fname)
+
+        print(f"[4/4] Entering fastbootd for logical DLKM partitions on slot _{slot}...", flush=True)
+        p_rf = fb_cmd(fb_bin, args.serial, "reboot", "fastboot", timeout=90)
+        if p_rf.returncode != 0:
+            raise RuntimeError(f"Failed rebooting to fastbootd:\n{p_rf.stdout}\n{p_rf.stderr}")
+        time.sleep(2.0)
+        wait_fb_mode(fb_bin, args.serial, "yes", timeout_s=90)
+        for base_part, fname in LOGICAL_IMAGES:
+            flash_part(fb_bin, args.serial, f"{base_part}_{slot}", images_dir / fname)
+
+    print("[DONE] Rebooting to Pure GKI 6.18 rootless system...", flush=True)
     p_rb = fb_cmd(fb_bin, args.serial, "reboot", timeout=30)
     if p_rb.returncode != 0:
         raise RuntimeError(f"Failed rebooting system:\n{p_rb.stdout}\n{p_rb.stderr}")

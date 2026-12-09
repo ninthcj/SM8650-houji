@@ -1,0 +1,30 @@
+name: Static Integrity Checks
+
+on:
+  push:
+    branches: ["6.18", "6.12", "6.1"]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify patches-soc-repo SHA256SUMS
+        if: hashFiles('patches-soc-repo/SHA256SUMS') != ''
+        working-directory: patches-soc-repo
+        run: sha256sum -c SHA256SUMS
+
+      - name: Validate unified diff structure of patches
+        run: |
+          shopt -s nullglob
+          for p in patches-soc-repo/*.patch; do
+            echo "Checking $p"
+            test -s "$p"
+            grep -q '^diff --git ' "$p"
+          done
+
+      - name: Python syntax check
+        run: |
+          python3 -m py_compile *.py devicetree-houji/*.py
